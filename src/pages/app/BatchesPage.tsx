@@ -1,0 +1,109 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { StatusBadge } from '../../components/Badge';
+import { Button } from '../../components/Button';
+import { Checkbox, SelectField, TextField } from '../../components/Field';
+import { ConfirmDialog } from '../../components/Modal';
+import { PageHeader, Pagination } from '../../components/Page';
+import { Alert, Empty, QueryState, SkeletonRows } from '../../components/States';
+import { useToast } from '../../components/Toast';
+import { useMonths } from '../../features/map/useMapData';
+import { RegionGate } from '../../features/region/RegionGate';
+import { batchApi } from '../../services/api';
+import type { ApiError, Method } from '../../services/types';
+import { BATCH_STATUS, fmtDateTime, fmtMonth, MAIN_METHODS, METHOD_LABEL } from '../../utils/format';
+
+/** S06 - F4.6 chạy một cấu hình cho dải tháng × thuật toán, xử lý nền trên hàng đợi riêng. */
+export default function BatchesPage() {
+  return <RegionGate title="Chạy hàng loạt">{({ regionId, version }) => <Batches key={regionId} regionId={regionId} versionId={version.id} />}</RegionGate>;
+}
+
+function Batches({ regionId, versionId }: { regionId: number; versionId: number }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const months = useMonths(regionId);
+  const [page, setPage] = useState(1);
+  const [methods, setMethods] = useState<Method[]>(['baseline', 'spatial', 'network']);
+  const [from, setFrom] = useState('2020-01');
+  const [to, setTo] = useState('2024-12');
+  const [eps, setEps] = useState(0.3);
+  const [minPts, setMinPts] = useState(6);
+  const [wx, setWx] = useState(0.5);
+  const [cancelId, setCancelId] = useState<number | null>(null);
+  const list = useQuery({
+    queryKey: ['batches', page], queryFn: () => batchApi.list(page),
+    refetchInterval: (q) => (q.state.data?.data.some((b) => b.status === 'running' || b.status === 'queued') ? 1000 : false),
+  });
+  const create = useMutation({
+    mutationFn: () => batchApi.create({ dataset_version_id: versionId, methods, month_from: from, month_to: to, eps, min_pts: minPts, w_t: 1, w_s: 1, w_x: wx }),
+    onSuccess: (b) => { qc.invalidateQueries({ queryKey: ['batches'] }); toast({ tone: 'info', title: `Đã tạo lô #${b.id}: ${b.total_runs} lần chạy`, text: 'Lô chạy trên hàng đợi riêng; bạn sẽ nhận thông báo khi xong.' }); },
+  });
+  const cancel = useMutation({
+    mutationFn: (id: number) => batchApi.cancel(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['batches'] }); setCancelId(null); toast({ tone: 'info', title: 'Đã hủy lô' }); },
+    onError: (e) => { setCancelId(null); toast({ tone: 'error', title: 'Không hủy được lô', text: (e as Error).message }); },
+  });
+  const all = months.data?.months ?? [];
+  const n = all.filter((m) => m >= from && m <= to).length * methods.length;
+  const err = create.error as ApiError | null;
+  const toggle = (m: Method) => setMethods((xs) => (xs.includes(m) ? xs.filter((x) => x !== m) : [...xs, m]));
+  const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
+
+  return (
+    <div className="page">
+      <PageHeader overline="Nghiên cứu" title="Chạy hàng loạt" code="F4.6" description="Chạy một cấu hình cho nhiều tháng và nhiều thuật toán. Lô chạy trên hàng đợi riêng (1-2 worker), lần chạy lẻ không phải chờ hết lô; lần chạy trùng tham số được dùng lại." />
+      <form className="panel stack" onSubmit={submit} noValidate aria-label="Tạo lô mới">
+        <div className="panel-title"><h3>Tạo lô mới</h3><span className="text-small text-muted">Mỗi người chỉ có một lô đang chạy.</span></div>
+        <fieldset className="fieldset">
+          <legend>Thuật toán</legend>
+          <div className="row">{MAIN_METHODS.map((m) => <Checkbox key={m} label={METHOD_LABEL[m]} checked={methods.includes(m)} onChange={() => toggle(m)} />)}</div>
+          {err?.errors?.methods && <span className="field-error" role="alert">{err.errors.methods[0]}</span>}
+        </fieldset>
+        <div className="grid-4">
+          <SelectField label="Từ tháng" value={from} onChange={(e) => setFrom(e.target.value)}>{all.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}</SelectField>
+          <SelectField label="Đến tháng" value={to} onChange={(e) => setTo(e.target.value)} error={err?.errors?.month_to ?? (from > to ? 'Phải sau tháng bắt đầu' : undefined)}>{all.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}</SelectField>
+          <TextField label="ε" type="number" step="0.01" min="0" value={eps} onChange={(e) => setEps(Number(e.target.value))} />
+          <TextField label="MinPts" type="number" min="2" value={minPts} onChange={(e) => setMinPts(Number(e.target.value))} />
+        </div>
+        <div className="grid-4"><TextField label="Trọng số không gian" type="number" step="0.1" min="0" value={wx} onChange={(e) => setWx(Number(e.target.value))} hint="Chỉ dùng cho DBSCAN có không gian" /></div>
+        {err && !err.errors && <Alert tone={err.status === 409 ? 'warning' : 'danger'}>{err.message}</Alert>}
+        <div className="row"><Button type="submit" icon="batch" loading={create.isPending} disabled={!n || from > to}>Tạo lô {n ? `(${n} lần chạy)` : ''}</Button></div>
+      </form>
+
+      <h3 style={{ margin: '24px 0 12px' }}>Các lô của bạn</h3>
+      <QueryState query={list} loading={<SkeletonRows cols={6} />} isEmpty={(d) => !d.data.length} empty={<Empty title="Chưa có lô nào" text="Tạo lô đầu tiên ở trên để chạy cả 60 tháng × 3 thuật toán." />}>
+        {(d) => (
+          <>
+            <div className="table-wrap">
+              <table className="table">
+                <thead><tr><th>Lô</th><th>Thuật toán</th><th>Khoảng tháng</th><th style={{ minWidth: 200 }}>Tiến độ</th><th>Trạng thái</th><th>Tạo lúc</th><th className="actions"><span className="sr-only">Thao tác</span></th></tr></thead>
+                <tbody>
+                  {d.data.map((b) => {
+                    const pct = Math.round((b.done_runs / Math.max(1, b.total_runs)) * 100);
+                    return (
+                      <tr key={b.id}>
+                        <td className="mono">#{b.id}</td>
+                        <td>{b.methods.map((m) => METHOD_LABEL[m]).join(', ')}</td>
+                        <td>{fmtMonth(b.month_from)} - {fmtMonth(b.month_to)}</td>
+                        <td>
+                          <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Lô ${b.id}`}><span style={{ width: `${pct}%` }} /></div>
+                          <span className="text-small text-muted num">{b.done_runs}/{b.total_runs} xong · {b.failed_runs} lỗi{b.reused_runs ? ` · ${b.reused_runs} dùng lại` : ''}</span>
+                        </td>
+                        <td><StatusBadge map={BATCH_STATUS} value={b.status} /></td>
+                        <td className="text-small">{fmtDateTime(b.created_at)}</td>
+                        <td className="actions">{(b.status === 'running' || b.status === 'queued') && <Button variant="secondary" compact onClick={() => setCancelId(b.id)}>Hủy lô</Button>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <Pagination page={d.page} perPage={d.per_page} total={d.total} onChange={setPage} />
+          </>
+        )}
+      </QueryState>
+      <ConfirmDialog open={cancelId != null} title={`Hủy lô #${cancelId}?`} message="Các lần chạy đã xong vẫn được giữ; các lần chạy còn lại trong hàng đợi sẽ bị bỏ qua." confirmLabel="Hủy lô" danger
+        loading={cancel.isPending} onConfirm={() => cancel.mutate(cancelId!)} onClose={() => setCancelId(null)} />
+    </div>
+  );
+}

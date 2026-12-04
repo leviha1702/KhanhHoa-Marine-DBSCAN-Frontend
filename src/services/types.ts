@@ -1,0 +1,192 @@
+// Kiểu dữ liệu theo ERD (docs/03-san-pham/nghiep-vu-phan-cum-bien-khanh-hoa.md mục 11)
+// và API (docs/02-ky-thuat/architecture.md §10).
+
+export type Role = 'researcher' | 'admin';
+export type Method = 'baseline' | 'spatial' | 'network' | 'network_adaptive';
+export type RunStatus = 'queued' | 'running' | 'done' | 'failed';
+export type BatchStatus = 'queued' | 'running' | 'done' | 'cancelled' | 'failed';
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  is_active: boolean;
+  locked_until: string | null;
+  created_at: string;
+}
+export interface Me extends User { must_change_password: boolean }
+
+export interface Region {
+  id: number;
+  name: string;
+  lat_min: number; lat_max: number; lon_min: number; lon_max: number;
+  created_at: string;
+  has_data: boolean;
+  has_published: boolean;
+}
+
+export interface DatasetVersion {
+  id: number;
+  region_id: number;
+  code: string;
+  period_from: string;
+  period_to: string;
+  file_path: string;
+  is_active: boolean;
+  status: 'importing' | 'ready' | 'failed';
+  row_count: number;
+  created_at: string;
+}
+
+/** [id, row, col, lat, lon] */
+export type CellTuple = [number, number, number, number, number];
+export interface Grid {
+  region_id: number;
+  step: number;
+  grid: { rows: number; cols: number };
+  domain: { t: [number, number]; s: [number, number] };
+  months: string[];
+  cells: CellTuple[];
+}
+export interface MonthValues { t: number[]; s: number[]; u: number[]; v: number[] }
+
+export interface GridNetwork {
+  id: number;
+  region_id: number;
+  h: number;
+  connectivity: 4 | 8;
+  node_count: number;
+  edge_count: number;
+  status: 'building' | 'ready' | 'failed';
+  created_at: string;
+}
+
+export interface ClusteringRun {
+  id: number;
+  user_id: number;
+  user_name: string;
+  batch_id: number | null;
+  dataset_version_id: number;
+  region_id: number;
+  network_id: number | null;
+  method: Method;
+  month: string;
+  eps: number;
+  min_pts: number;
+  w_t: number; w_s: number; w_x: number;
+  status: RunStatus;
+  n_clusters: number | null;
+  noise_ratio: number | null;
+  silhouette: number | null;
+  davies_bouldin: number | null;
+  spatial_fragments: number | null;
+  ari_prev_month: number | null;
+  runtime_ms: number | null;
+  is_published: boolean;
+  created_at: string;
+}
+
+export interface ClusterSummary {
+  label: number;
+  size: number;
+  area_km2: number;
+  t_mean: number; t_min: number; t_max: number;
+  s_mean: number; s_min: number; s_max: number;
+}
+export interface ClusterResult {
+  run: ClusteringRun;
+  labels: number[];
+  clusters: ClusterSummary[];
+}
+
+export interface RunBatch {
+  id: number;
+  user_id: number;
+  total_runs: number;
+  done_runs: number;
+  failed_runs: number;
+  reused_runs: number;
+  status: BatchStatus;
+  methods: Method[];
+  month_from: string;
+  month_to: string;
+  created_at: string;
+}
+
+export interface ConfigTemplate {
+  id: number;
+  user_id: number;
+  name: string;
+  method: Method;
+  params: { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; network_id?: number | null };
+  created_at: string;
+  use_count: number;
+}
+
+export interface Notification {
+  id: number;
+  user_id: number;
+  type: 'batch_done' | 'run_failed' | 'feedback_new' | 'feedback_handled';
+  title: string;
+  link: string;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface Feedback {
+  id: number;
+  user_id: number | null;
+  user_name: string | null;
+  handled_by: number | null;
+  type: 'bug' | 'idea' | 'data';
+  content: string;
+  page: string;
+  image_path: string | null;
+  status: 'new' | 'in_progress' | 'done' | 'rejected';
+  created_at: string;
+}
+
+export interface AuditLog {
+  id: number;
+  user_id: number;
+  user_name: string;
+  action: string;
+  target_type: string;
+  target_id: number | null;
+  created_at: string;
+}
+
+export interface ComparisonRow {
+  method: Method;
+  months: number;
+  silhouette: number | null;
+  davies_bouldin: number | null;
+  noise_ratio: number | null;
+  n_clusters: number | null;
+  spatial_fragments: number | null;
+  runtime_ms: number | null;
+}
+export interface Comparison {
+  rows: ComparisonRow[];
+  series: { month: string; values: Partial<Record<Method, ClusteringRun | undefined>> }[];
+}
+
+export interface DataStats {
+  month: string;
+  valid_cells: number;
+  t: { min: number; max: number; mean: number; std: number };
+  s: { min: number; max: number; mean: number; std: number };
+}
+
+export interface Report {
+  id: number;
+  name: string;
+  format: 'csv' | 'xlsx' | 'pdf';
+  status: 'queued' | 'done' | 'failed';
+  created_at: string;
+}
+
+export interface Page<T> { data: T[]; total: number; page: number; per_page: number }
+
+export interface ApiError extends Error { status: number; errors?: Record<string, string[]> }

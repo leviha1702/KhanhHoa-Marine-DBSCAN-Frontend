@@ -1,0 +1,123 @@
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { useEffect, useMemo, useRef } from 'react';
+import { MapContainer, TileLayer, useMap, ZoomControl } from 'react-leaflet';
+import type { Grid, MonthValues } from '../../services/types';
+
+export interface GridMapProps {
+  grid: Grid;
+  colors: (string | null)[] | null;
+  selected?: number | null;
+  onSelect?: (index: number) => void;
+  tooltip?: (index: number) => string;
+  currents?: MonthValues | null;
+  edges?: [number, number][] | null;
+  onReady?: (map: L.Map) => void;
+  label: string;
+}
+
+function CellsLayer({ grid, colors, selected, onSelect, tooltip }: Pick<GridMapProps, 'grid' | 'colors' | 'selected' | 'onSelect' | 'tooltip'>) {
+  const map = useMap();
+  const rects = useRef<L.Rectangle[]>([]);
+  const highlight = useRef<L.Rectangle | null>(null);
+  const cb = useRef({ onSelect, tooltip });
+  cb.current = { onSelect, tooltip };
+
+  useEffect(() => {
+    const renderer = L.canvas({ padding: 0.3 });
+    const group = L.layerGroup().addTo(map);
+    // Phủ dư 2% để không lộ khe trắng do tọa độ trong dữ liệu đã làm tròn 4 chữ số
+    const h = (grid.step / 2) * 1.02;
+    rects.current = grid.cells.map((c, i) => {
+      const r = L.rectangle([[c[3] - h, c[4] - h], [c[3] + h, c[4] + h]], { renderer, weight: 0, fillOpacity: 0, fillColor: '#000', interactive: true });
+      r.on('click', () => cb.current.onSelect?.(i));
+      r.on('mouseover', () => { if (cb.current.tooltip) r.bindTooltip(cb.current.tooltip(i), { sticky: true, className: 'cell-tooltip' }).openTooltip(); });
+      r.addTo(group);
+      return r;
+    });
+    const lats = grid.cells.map((c) => c[3]), lons = grid.cells.map((c) => c[4]);
+    map.fitBounds([[Math.min(...lats) - h, Math.min(...lons) - h], [Math.max(...lats) + h, Math.max(...lons) + h]], { padding: [24, 24] });
+    return () => { group.remove(); rects.current = []; };
+  }, [grid, map]);
+
+  useEffect(() => {
+    rects.current.forEach((r, i) => {
+      const c = colors?.[i];
+      r.setStyle({ fillColor: c ?? '#000', fillOpacity: c ? 1 : 0 });
+    });
+  }, [colors]);
+
+  useEffect(() => {
+    highlight.current?.remove();
+    if (selected == null) return;
+    const c = grid.cells[selected];
+    const h = grid.step / 2;
+    highlight.current = L.rectangle([[c[3] - h, c[4] - h], [c[3] + h, c[4] + h]], { color: '#FFC800', weight: 3, fill: false, interactive: false }).addTo(map);
+    return () => { highlight.current?.remove(); };
+  }, [selected, grid, map]);
+  return null;
+}
+
+function CurrentsLayer({ grid, currents }: { grid: Grid; currents: MonthValues }) {
+  const map = useMap();
+  useEffect(() => {
+    const renderer = L.canvas({ padding: 0.3 });
+    const group = L.layerGroup().addTo(map);
+    const draw = () => {
+      group.clearLayers();
+      const every = map.getZoom() >= 9 ? 1 : map.getZoom() >= 8 ? 2 : 3;
+      grid.cells.forEach((c, i) => {
+        if (c[1] % every || c[2] % every) return;
+        const u = currents.u[i], v = currents.v[i];
+        const speed = Math.hypot(u, v);
+        if (speed < 0.01) return;
+        const len = grid.step * every * 0.9 * Math.min(1, speed / 0.6);
+        const ang = Math.atan2(v, u);
+        const end: [number, number] = [c[3] + Math.sin(ang) * len, c[4] + Math.cos(ang) * len];
+        const head = len * 0.35;
+        const left: [number, number] = [end[0] - Math.sin(ang - 0.5) * head, end[1] - Math.cos(ang - 0.5) * head];
+        const right: [number, number] = [end[0] - Math.sin(ang + 0.5) * head, end[1] - Math.cos(ang + 0.5) * head];
+        L.polyline([[c[3], c[4]], end], { renderer, color: '#FFFFFF', weight: 1.4, opacity: 0.9, interactive: false }).addTo(group);
+        L.polyline([left, end, right], { renderer, color: '#FFFFFF', weight: 1.4, opacity: 0.9, interactive: false }).addTo(group);
+      });
+    };
+    draw();
+    map.on('zoomend', draw);
+    return () => { map.off('zoomend', draw); group.remove(); };
+  }, [grid, currents, map]);
+  return null;
+}
+
+function EdgesLayer({ grid, edges }: { grid: Grid; edges: [number, number][] }) {
+  const map = useMap();
+  useEffect(() => {
+    const renderer = L.canvas({ padding: 0.3 });
+    const lines = edges.map(([a, b]) => [[grid.cells[a][3], grid.cells[a][4]], [grid.cells[b][3], grid.cells[b][4]]] as [number, number][]);
+    const layer = L.polyline(lines, { renderer, color: '#AFFAFF', weight: 1, opacity: 0.75, interactive: false }).addTo(map);
+    return () => { layer.remove(); };
+  }, [grid, edges, map]);
+  return null;
+}
+
+function Ready({ onReady }: { onReady?: (m: L.Map) => void }) {
+  const map = useMap();
+  useEffect(() => { onReady?.(map); }, [map, onReady]);
+  return null;
+}
+
+export function GridMap({ grid, colors, selected, onSelect, tooltip, currents, edges, onReady, label }: GridMapProps) {
+  const center = useMemo<[number, number]>(() => {
+    const lats = grid.cells.map((c) => c[3]), lons = grid.cells.map((c) => c[4]);
+    return [(Math.min(...lats) + Math.max(...lats)) / 2, (Math.min(...lons) + Math.max(...lons)) / 2];
+  }, [grid]);
+  return (
+    <MapContainer center={center} zoom={8} zoomControl={false} preferCanvas attributionControl aria-label={label} style={{ height: '100%', width: '100%' }}>
+      <ZoomControl position="bottomright" zoomInTitle="Phóng to" zoomOutTitle="Thu nhỏ" />
+      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · E.U. Copernicus Marine Service' />
+      <CellsLayer grid={grid} colors={colors} selected={selected} onSelect={onSelect} tooltip={tooltip} />
+      {edges && <EdgesLayer grid={grid} edges={edges} />}
+      {currents && <CurrentsLayer grid={grid} currents={currents} />}
+      <Ready onReady={onReady} />
+    </MapContainer>
+  );
+}

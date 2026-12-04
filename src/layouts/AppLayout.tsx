@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router';
+import { Button } from '../components/Button';
+import { Icon } from '../components/Icon';
+import { useAuth } from '../features/auth/AuthContext';
+import { FeedbackDialog } from '../features/feedback/FeedbackDialog';
+import { NotificationBell } from '../features/notifications/NotificationBell';
+import type { Role } from '../services/types';
+import { RegionProvider, useRegion } from '../store/RegionContext';
+import { Brand } from './PublicLayout';
+import { UserMenu } from './UserMenu';
+
+const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string; icon: string; code: string }[] }[] = [
+  { title: 'Nghiên cứu', roles: ['researcher'], items: [
+    { to: '/app/chay', label: 'Cấu hình và chạy', icon: 'run', code: 'S05' },
+    { to: '/app/lo', label: 'Chạy hàng loạt', icon: 'batch', code: 'S06' },
+    { to: '/app/lan-chay', label: 'Lịch sử lần chạy', icon: 'log', code: 'S07' },
+    { to: '/app/mau-cau-hinh', label: 'Mẫu cấu hình', icon: 'template', code: 'S10' },
+  ] },
+  { title: 'Đánh giá', roles: ['researcher', 'admin'], items: [
+    { to: '/app/so-sanh', label: 'So sánh phương pháp', icon: 'chart', code: 'S03' },
+    { to: '/app/on-dinh', label: 'Độ ổn định (ARI)', icon: 'stability', code: 'S08' },
+  ] },
+  { title: 'Đánh giá', roles: ['researcher'], items: [
+    { to: '/app/bao-cao', label: 'Xuất báo cáo', icon: 'report', code: 'S09' },
+  ] },
+  { title: 'Dữ liệu', roles: ['researcher', 'admin'], items: [
+    { to: '/app/du-lieu', label: 'Dữ liệu và thống kê', icon: 'database', code: 'S11' },
+    { to: '/app/mang-luoi', label: 'Mạng lưới', icon: 'network', code: 'S13' },
+  ] },
+  { title: 'Quản trị', roles: ['admin'], items: [
+    { to: '/app/quan-tri/vung', label: 'Vùng và dữ liệu', icon: 'map', code: 'S12' },
+    { to: '/app/quan-tri/cong-bo', label: 'Công bố kết quả', icon: 'publish', code: 'S14' },
+    { to: '/app/lan-chay', label: 'Lần chạy (xem)', icon: 'log', code: 'S07' },
+    { to: '/app/quan-tri/tai-khoan', label: 'Tài khoản', icon: 'users', code: 'S15' },
+    { to: '/app/quan-tri/nhat-ky', label: 'Nhật ký hệ thống', icon: 'shield', code: 'S16' },
+    { to: '/app/quan-tri/phan-hoi', label: 'Phản hồi', icon: 'message', code: 'S17' },
+  ] },
+];
+
+function RegionSwitcher() {
+  const { regionId, region, regions, setRegionId, loading } = useRegion();
+  return (
+    <div className="sidebar-group region-switch">
+      <label className="caption" htmlFor="region-switch" style={{ display: 'block', color: 'var(--color-text-muted)', padding: '0 8px', marginBottom: 6, textTransform: 'uppercase' }}>Vùng làm việc</label>
+      <select id="region-switch" className="select" value={regionId ?? ''} disabled={loading || !regions.length} onChange={(e) => setRegionId(Number(e.target.value))}>
+        {loading && <option value="">Đang tải...</option>}
+        {regions.map((r) => <option key={r.id} value={r.id}>{r.name}{r.has_data ? '' : ' (chưa có dữ liệu)'}</option>)}
+      </select>
+      {region && !region.has_data && <p className="text-small" style={{ color: 'var(--color-warning-text)', padding: '6px 8px 0' }}>Vùng chưa có dữ liệu. Quản trị viên nhập dữ liệu ở trang Vùng và dữ liệu.</p>}
+    </div>
+  );
+}
+
+export function AppLayout() {
+  const { me } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [fb, setFb] = useState(false);
+  const loc = useLocation();
+  useEffect(() => { setOpen(false); }, [loc.pathname]);
+  if (!me) return null;
+  const groups = GROUPS.filter((g) => g.roles.includes(me.role));
+  const merged = groups.reduce<typeof GROUPS>((acc, g) => {
+    const prev = acc.find((x) => x.title === g.title);
+    if (prev) prev.items.push(...g.items); else acc.push({ ...g, items: [...g.items] });
+    return acc;
+  }, []);
+  return (
+    <RegionProvider>
+      <a href="#main" className="skip-link">Bỏ qua tới nội dung</a>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <Button variant="ghost" iconOnly icon="menu" className="menu-toggle" aria-expanded={open} aria-controls="sidebar" onClick={() => setOpen((o) => !o)}>Mở menu điều hướng</Button>
+          <Brand />
+          <nav className="topnav" aria-label="Trang công khai">
+            <NavLink to="/" end>Bản đồ công khai</NavLink>
+          </nav>
+          <div className="topbar-actions">
+            <Button variant="ghost" icon="message" onClick={() => setFb(true)}><span className="hide-sm">Phản hồi</span></Button>
+            <NotificationBell />
+            <UserMenu />
+          </div>
+        </div>
+      </header>
+      <div className="app-shell">
+        <nav id="sidebar" className={`sidebar${open ? ' is-open' : ''}`} aria-label="Khu làm việc">
+          <RegionSwitcher />
+          {merged.map((g) => (
+            <div key={g.title} className="sidebar-group">
+              <h2>{g.title}</h2>
+              {g.items.map((it) => (
+                <NavLink key={it.to + it.label} to={it.to} end={it.to === '/app/lan-chay' ? false : undefined}>
+                  <Icon name={it.icon} />{it.label}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+          <div className="sidebar-group">
+            <h2>Công khai</h2>
+            <NavLink to="/" end><Icon name="map" />Bản đồ công khai</NavLink>
+            <NavLink to="/so-sanh-ban-do"><Icon name="compare" />Hai bản đồ song song</NavLink>
+          </div>
+        </nav>
+        <div className={`sidebar-backdrop${open ? ' is-open' : ''}`} onClick={() => setOpen(false)} aria-hidden="true" />
+        <main id="main" className="app-main" tabIndex={-1}><Outlet /></main>
+      </div>
+      <FeedbackDialog open={fb} onClose={() => setFb(false)} />
+    </RegionProvider>
+  );
+}

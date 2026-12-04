@@ -1,0 +1,103 @@
+// Hàm gọi API theo docs/02-ky-thuat/architecture.md §10. Đổi sang API thật: đặt VITE_USE_MOCK=false.
+import { api } from './client';
+import type {
+  AuditLog, ClusterResult, ClusteringRun, Comparison, ConfigTemplate, DatasetVersion, DataStats, Feedback, Grid,
+  GridNetwork, Me, Method, MonthValues, Notification, Page, Region, Report, RunBatch, User,
+} from './types';
+
+const qs = (o: Record<string, string | number | boolean | undefined | null>) => {
+  const s = new URLSearchParams();
+  Object.entries(o).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') s.set(k, String(v)); });
+  const str = s.toString();
+  return str ? `?${str}` : '';
+};
+
+export interface CellDetail { id: number; row: number; col: number; lat: number; lon: number; month: string; t: number; s: number; u: number; v: number; speed: number; labels: Partial<Record<Method, number | null>> }
+export interface Observation { cell_id: number; row: number; col: number; lat: number; lon: number; t: number; s: number; u: number; v: number }
+export interface RunInput { dataset_version_id: number; method: Method; month: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; network_id?: number | null }
+
+export const authApi = {
+  login: (email: string, password: string) => api.post<Me>('/auth/login', { email, password }),
+  logout: () => api.post<{ ok: true }>('/auth/logout'),
+  me: () => api.get<Me>('/auth/me'),
+  changePassword: (current_password: string, password: string) => api.post<{ ok: true }>('/auth/change-password', { current_password, password }),
+};
+
+export const publicApi = {
+  regions: () => api.get<Region[]>('/public/regions'),
+  grid: (regionId: number) => api.get<Grid>(`/public/regions/${regionId}/grid`),
+  months: (regionId: number) => api.get<{ months: string[]; published: Partial<Record<Method, string[]>> }>(`/public/regions/${regionId}/months`),
+  values: (regionId: number, month: string) => api.get<MonthValues>(`/public/regions/${regionId}/values${qs({ month })}`),
+  clusters: (regionId: number, month: string, method: Method) => api.get<ClusterResult>(`/public/regions/${regionId}/clusters${qs({ month, method })}`),
+  cell: (regionId: number, cellId: number, month: string) => api.get<CellDetail>(`/public/regions/${regionId}/cells/${cellId}${qs({ month })}`),
+  comparison: (regionId: number, from: string, to: string) => api.get<Comparison>(`/public/regions/${regionId}/comparison${qs({ from, to })}`),
+  sendFeedback: (b: { type: Feedback['type']; content: string; page: string; image_name?: string }) => api.post<Feedback>('/feedbacks', b),
+};
+
+export const dataApi = {
+  regions: () => api.get<Region[]>('/regions'),
+  createRegion: (b: Partial<Region>) => api.post<Region>('/regions', b),
+  updateRegion: (id: number, b: Partial<Region>) => api.patch<Region>(`/regions/${id}`, b),
+  versions: (regionId: number) => api.get<DatasetVersion[]>(`/regions/${regionId}/dataset-versions`),
+  upload: (regionId: number, b: { file_name: string; size: number; code?: string }) => api.post<DatasetVersion>(`/regions/${regionId}/dataset-versions`, b),
+  download: (regionId: number, b: { month_from: string; month_to: string }) => api.post<DatasetVersion>(`/regions/${regionId}/downloads`, b),
+  activateVersion: (id: number) => api.patch<DatasetVersion>(`/dataset-versions/${id}`, { is_active: true }),
+  deleteVersion: (id: number) => api.del<{ ok: true }>(`/dataset-versions/${id}`),
+  stats: (versionId: number, month: string) => api.get<DataStats>(`/dataset-versions/${versionId}/stats${qs({ month })}`),
+  observations: (versionId: number, month: string, page: number, per_page = 20) => api.get<Page<Observation>>(`/dataset-versions/${versionId}/observations${qs({ month, page, per_page })}`),
+  kDistance: (versionId: number, month: string, k: number) => api.get<{ distances: number[]; suggested_eps: number; suggested_min_pts: number }>(`/dataset-versions/${versionId}/k-distance${qs({ month, k })}`),
+  networks: (regionId: number) => api.get<GridNetwork[]>(`/regions/${regionId}/networks`),
+  buildNetwork: (regionId: number, b: { connectivity: 4 | 8; h: number }) => api.post<GridNetwork>(`/regions/${regionId}/networks`, b),
+  edges: (networkId: number) => api.get<{ network: GridNetwork; edges: [number, number][]; degree_avg: number }>(`/networks/${networkId}/edges`),
+};
+
+export const runApi = {
+  list: (f: { region_id?: number | null; method?: string; month?: string; status?: string; mine?: boolean; published?: '0' | '1'; page?: number; per_page?: number }) =>
+    api.get<Page<ClusteringRun>>(`/runs${qs({ ...f, mine: f.mine ? 1 : undefined })}`),
+  get: (id: number) => api.get<ClusteringRun>(`/runs/${id}`),
+  labels: (id: number) => api.get<ClusterResult>(`/runs/${id}/labels`),
+  create: (b: RunInput) => api.post<ClusteringRun>('/runs', b),
+  remove: (id: number) => api.del<{ ok: true }>(`/runs/${id}`),
+  recompute: (id: number) => api.post<ClusteringRun>(`/runs/${id}/metrics`),
+  publish: (id: number, confirm = false) => api.post<ClusteringRun>(`/runs/${id}/publish`, { confirm }),
+  unpublish: (id: number) => api.del<ClusteringRun>(`/runs/${id}/publish`),
+};
+
+export const batchApi = {
+  list: (page = 1) => api.get<Page<RunBatch>>(`/batches${qs({ page })}`),
+  get: (id: number) => api.get<RunBatch>(`/batches/${id}`),
+  create: (b: { dataset_version_id: number; methods: Method[]; month_from: string; month_to: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number }) => api.post<RunBatch>('/batches', b),
+  cancel: (id: number) => api.post<RunBatch>(`/batches/${id}/cancel`),
+};
+
+export const templateApi = {
+  list: () => api.get<ConfigTemplate[]>('/config-templates'),
+  create: (b: Pick<ConfigTemplate, 'name' | 'method' | 'params'>) => api.post<ConfigTemplate>('/config-templates', b),
+  update: (id: number, b: Partial<ConfigTemplate>) => api.patch<ConfigTemplate>(`/config-templates/${id}`, b),
+  remove: (id: number) => api.del<{ ok: true }>(`/config-templates/${id}`),
+};
+
+export const evalApi = {
+  comparison: (datasetVersion: number, from: string, to: string) => api.get<Comparison>(`/comparison${qs({ dataset_version: datasetVersion, from, to })}`),
+  stability: (datasetVersion: number, method: Method, from: string, to: string) => api.get<{ month: string; ari: number | null; run_id: number }[]>(`/stability${qs({ dataset_version: datasetVersion, method, from, to })}`),
+  reports: (page = 1) => api.get<Page<Report>>(`/reports${qs({ page })}`),
+  createReport: (b: { region_id: number; name: string; format: Report['format']; sections: string[]; from: string; to: string }) => api.post<Report>('/reports', b),
+  downloadReport: (id: number) => api.get<{ filename: string; mime: string; content: string }>(`/reports/${id}/download`),
+};
+
+export const adminApi = {
+  users: (search: string, page: number) => api.get<Page<User>>(`/users${qs({ search, page })}`),
+  createUser: (b: { name: string; email: string; role: User['role'] }) => api.post<{ user: User; temporary_password: string }>('/users', b),
+  updateUser: (id: number, b: Partial<User> & { unlock?: boolean }) => api.patch<User>(`/users/${id}`, b),
+  resetPassword: (id: number) => api.post<{ temporary_password: string }>(`/users/${id}/reset-password`),
+  auditLogs: (action: string, page: number) => api.get<Page<AuditLog>>(`/audit-logs${qs({ action, page })}`),
+  feedbacks: (status: string, page: number) => api.get<Page<Feedback>>(`/feedbacks${qs({ status, page })}`),
+  updateFeedback: (id: number, b: Partial<Feedback>) => api.patch<Feedback>(`/feedbacks/${id}`, b),
+};
+
+export const notificationApi = {
+  list: (page = 1) => api.get<Page<Notification>>(`/notifications${qs({ page })}`),
+  unreadCount: () => api.get<{ count: number }>('/notifications/unread-count'),
+  read: (id: number) => api.post<Notification>(`/notifications/${id}/read`),
+  readAll: () => api.post<{ ok: true }>('/notifications/read-all'),
+};

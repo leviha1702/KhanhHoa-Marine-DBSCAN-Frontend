@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Phân cụm vùng biển">
+  <!-- Logo: ô lưới biển 1/12° tô theo 3 cụm, nối bằng cạnh mạng lưới; đất liền màu cát bên trái -->
+  <defs>
+    <clipPath id="badge"><rect width="64" height="64" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#badge)">
+    <rect width="64" height="64" fill="#0B4F63"/>
+    <!-- Cạnh mạng lưới giữa các ô cùng cụm (chỉ lộ ở khe giữa ô) -->
+    <g fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round">
+      <path d="M33.5 11.5 V33.5 M22.5 33.5 H33.5 M22.5 33.5 V44.5"/>
+      <path d="M44.5 11.5 V44.5 M33.5 44.5 H44.5 M33.5 44.5 V55.5 M22.5 55.5 H33.5"/>
+      <path d="M55.5 11.5 V55.5 M44.5 55.5 H55.5"/>
+    </g>
+    <!-- Cụm ven bờ (ấm) -->
+    <g fill="#F59E42">
+      <rect x="29" y="7" width="9" height="9" rx="2"/>
+      <rect x="29" y="18" width="9" height="9" rx="2"/>
+      <rect x="18" y="29" width="9" height="9" rx="2"/>
+      <rect x="29" y="29" width="9" height="9" rx="2"/>
+      <rect x="18" y="40" width="9" height="9" rx="2"/>
+      <rect x="7" y="51" width="9" height="9" rx="2"/>
+    </g>
+    <!-- Cụm giữa -->
+    <g fill="#2BB3A3">
+      <rect x="40" y="7" width="9" height="9" rx="2"/>
+      <rect x="40" y="18" width="9" height="9" rx="2"/>
+      <rect x="40" y="29" width="9" height="9" rx="2"/>
+      <rect x="29" y="40" width="9" height="9" rx="2"/>
+      <rect x="40" y="40" width="9" height="9" rx="2"/>
+      <rect x="18" y="51" width="9" height="9" rx="2"/>
+      <rect x="29" y="51" width="9" height="9" rx="2"/>
+    </g>
+    <!-- Cụm ngoài khơi -->
+    <g fill="#8FD3F4">
+      <rect x="51" y="7" width="9" height="9" rx="2"/>
+      <rect x="51" y="18" width="9" height="9" rx="2"/>
+      <rect x="51" y="29" width="9" height="9" rx="2"/>
+      <rect x="51" y="40" width="9" height="9" rx="2"/>
+      <rect x="40" y="51" width="9" height="9" rx="2"/>
+      <rect x="51" y="51" width="9" height="9" rx="2"/>
+    </g>
+    <!-- Đất liền, đường bờ khúc khuỷu chạy chéo xuống tây nam -->
+    <path d="M0 0 H27 C25.5 6 28 12 26.5 17.5 C25 22 18 23 16.6 28 C15.4 32 17.4 36 15.8 40.5 C14.2 45 8 46 5.6 50.5 C4.6 55 6 60 5 64 H0 Z" fill="#E9D8A6"/>
+    <path d="M27 0 C25.5 6 28 12 26.5 17.5 C25 22 18 23 16.6 28 C15.4 32 17.4 36 15.8 40.5 C14.2 45 8 46 5.6 50.5 C4.6 55 6 60 5 64" fill="none" stroke="#C9B37A" stroke-width="1.2"/>
+  </g>
+</svg>

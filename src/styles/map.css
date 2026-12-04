@@ -1,0 +1,76 @@
+/* ===== Trang bản đồ toàn màn hình (DESIGN 1, 7.9) ===== */
+.map-page { position: relative; height: calc(100vh - 56px); background: var(--color-map-bg); overflow: hidden; }
+.map-page .leaflet-container { height: 100%; width: 100%; background: var(--color-map-bg); font-family: var(--font-sans); }
+.map-box { position: relative; height: 100%; min-height: 320px; }
+.map-box .leaflet-container { height: 100%; width: 100%; background: var(--color-map-bg); font-family: var(--font-sans); }
+/* Gói các lớp Leaflet (z-index 200-1000) trong một stacking context để bảng điều khiển nổi lên trên */
+.map-page .leaflet-container, .map-box .leaflet-container { z-index: 0; }
+/* Nền bản đồ tối theo DESIGN.md mục 1: làm tối ảnh nền OSM, giữ lớp dữ liệu nguyên màu */
+.map-page .leaflet-tile-pane, .map-box .leaflet-tile-pane { filter: grayscale(1) brightness(0.42) contrast(1.15); }
+
+.map-title { position: absolute; top: var(--space-4); left: 50%; transform: translateX(-50%); z-index: var(--z-map-control); color: #fff; text-shadow: var(--shadow-text-map); text-align: center; pointer-events: none; width: max-content; max-width: calc(100% - 520px); }
+.map-title .main { font-size: 28.8px; line-height: 37px; font-weight: 700; }
+.map-title .sub { font-size: 16px; line-height: 21px; font-weight: 600; }
+.legend { margin: var(--space-2) auto 0; width: 280px; max-width: 100%; }
+.legend-bar { height: 10px; border: 1px solid #fff; }
+.legend-ticks { display: flex; justify-content: space-between; font-size: 10px; line-height: 13px; font-weight: 700; letter-spacing: 0.5px; margin-top: 2px; }
+.legend-cats { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; font-size: 12.8px; margin-top: var(--space-1); }
+.legend-cats span { display: inline-flex; align-items: center; gap: 4px; }
+.legend-cats i { width: 12px; height: 12px; display: inline-block; border: 1px solid rgba(255,255,255,.8); }
+
+/* Bảng điều khiển trái */
+.map-panel { position: absolute; left: 0; top: var(--space-6); z-index: var(--z-map-control); width: 280px; max-height: calc(100% - 140px); overflow-y: auto; background: var(--color-surface); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; box-shadow: var(--shadow-lg); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5); transition: transform var(--duration-base); }
+.map-panel.is-collapsed { transform: translateX(-100%); }
+.map-panel-handle { position: absolute; left: 280px; top: calc(var(--space-6) + 120px); z-index: var(--z-map-control); width: 26px; height: 34px; background: var(--color-surface); border: none; border-radius: 0 var(--radius-lg) var(--radius-lg) 0; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--color-text-secondary); transition: left var(--duration-base); }
+.map-panel-handle.is-collapsed { left: 0; }
+.map-panel .field + .field, .map-panel .fieldset + .field, .map-panel .field + .fieldset { margin-top: var(--space-3); }
+.layer-list { display: grid; gap: 2px; }
+.layer-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; background: none; border: none; padding: 5px 0; font-size: 14px; color: var(--color-text-muted); cursor: pointer; text-align: left; }
+.layer-item:hover { color: var(--color-text-secondary); }
+.layer-item[aria-pressed="true"] { color: var(--color-map-active); font-weight: 600; }
+.layer-item .dot { width: 14px; height: 14px; border-radius: var(--radius-full); border: 2px solid currentColor; flex: none; }
+.layer-item[aria-pressed="true"] .dot { background: currentColor; box-shadow: inset 0 0 0 2px var(--color-surface); }
+.panel-sep { border: none; border-top: 1px solid var(--color-border-subtle); margin: var(--space-3) 0; }
+
+/* Bảng chi tiết phải */
+.map-side { position: absolute; right: var(--space-4); top: var(--space-4); z-index: var(--z-map-control); width: 320px; max-height: calc(100% - 140px); overflow-y: auto; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: var(--space-4); }
+.map-side:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.map-side h3 { font-size: 16px; line-height: 21px; margin-bottom: var(--space-2); }
+.map-side .kv { font-size: 13px; }
+
+/* Thanh thời gian dưới */
+.timebar { position: absolute; left: var(--space-4); right: var(--space-4); bottom: var(--space-4); z-index: var(--z-map-control); background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: var(--space-3) var(--space-4); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; }
+.timebar .month-label { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 72px; }
+.timebar-seasons { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.season-chip { border: 1px solid var(--color-border); background: var(--color-canvas); border-radius: var(--radius-full); font-size: 12.8px; padding: 3px 10px; cursor: pointer; }
+.season-chip[aria-pressed="true"] { background: var(--color-primary-subtle); border-color: var(--color-primary); color: var(--color-primary-on-subtle); font-weight: 600; }
+.map-state { position: absolute; inset: 0; z-index: var(--z-map-control); display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.map-state > div { pointer-events: auto; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); max-width: 380px; }
+.leaflet-control-attribution { font-size: 10px; }
+.map-page .leaflet-bottom.leaflet-right { margin-bottom: 92px; }
+@media (max-width: 767px) { .map-page .leaflet-bottom.leaflet-right { margin-bottom: 128px; } }
+.cell-tooltip { font-family: var(--font-sans); font-size: 12.8px; }
+
+/* Hai bản đồ song song */
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; height: calc(100vh - 56px - 64px); background: var(--color-map-bg); }
+.split-pane { position: relative; min-height: 0; display: flex; flex-direction: column; }
+.split-head { background: var(--color-surface); padding: var(--space-2) var(--space-3); display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.split-head .select { width: auto; min-width: 140px; height: 32px; line-height: 30px; }
+.split-foot { background: var(--color-surface); padding: var(--space-2) var(--space-3); font-size: 12.8px; display: flex; gap: var(--space-4); flex-wrap: wrap; }
+.split-toolbar { height: 64px; background: var(--color-surface); border-bottom: 1px solid var(--color-border-subtle); display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-4); }
+
+@media (max-width: 991px) {
+  .map-title { max-width: calc(100% - 32px); top: 56px; }
+  .map-title .main { font-size: 20px; line-height: 26px; }
+  .map-side { left: var(--space-3); right: var(--space-3); width: auto; top: auto; bottom: 132px; max-height: 40%; }
+  .split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; height: auto; min-height: calc(100vh - 56px - 64px); }
+  .split-pane { min-height: 360px; }
+}
+@media (max-width: 767px) {
+  .map-panel { width: min(300px, 88vw); top: var(--space-3); max-height: calc(100% - 160px); }
+  .map-panel-handle { left: min(300px, 88vw); top: var(--space-3); }
+  .timebar { grid-template-columns: auto minmax(0, 1fr); left: var(--space-2); right: var(--space-2); bottom: var(--space-2); padding: var(--space-2) var(--space-3); }
+  .timebar-seasons { grid-column: 1 / -1; }
+  .legend { width: 200px; }
+  .split-toolbar { height: auto; padding: var(--space-2) var(--space-3); flex-wrap: wrap; }
+}
