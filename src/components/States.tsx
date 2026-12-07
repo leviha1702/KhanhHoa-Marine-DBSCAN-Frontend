@@ -32,13 +32,13 @@ export function Empty({ title, text, action }: { title: string; text?: ReactNode
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const e = error as ApiError;
-  const title = e?.status === 403 ? 'Bạn không có quyền xem nội dung này' : e?.status === 404 ? 'Không tìm thấy dữ liệu' : 'Không tải được dữ liệu';
+  const title = e?.status === 403 ? 'Bạn không có quyền xem nội dung này' : e?.status === 404 ? 'Không tìm thấy dữ liệu' : e?.status === 501 ? 'Chưa có ở Đợt 1' : 'Không tải được dữ liệu';
   return (
     <div className="state state-error" role="alert">
       <Icon name="alert" size={28} />
       <h3>{title}</h3>
       <p className="text-long">{e?.message ?? 'Đã có lỗi xảy ra.'}</p>
-      {onRetry && e?.status !== 403 && e?.status !== 404 && <Button variant="secondary" icon="refresh" onClick={onRetry}>Thử lại</Button>}
+      {onRetry && e?.status !== 403 && e?.status !== 404 && e?.status !== 501 && <Button variant="secondary" icon="refresh" onClick={onRetry}>Thử lại</Button>}
     </div>
   );
 }
@@ -55,6 +55,7 @@ export function QueryState<T>({ query, empty, isEmpty, loading, children }: {
   return <>{children(d)}</>;
 }
 
-export function Alert({ tone = 'info', children }: { tone?: 'info' | 'warning' | 'danger' | 'success'; children: ReactNode }) {
-  return <div className={`alert alert-${tone}`} role={tone === 'danger' ? 'alert' : undefined}><Icon name={tone === 'success' ? 'check' : tone === 'info' ? 'info' : 'alert'} />{<div>{children}</div>}</div>;
+/** announce: đọc ngay cho trình đọc màn hình (mặc định chỉ với tone danger), dùng cho lỗi sau khi gửi form. */
+export function Alert({ tone = 'info', children, announce }: { tone?: 'info' | 'warning' | 'danger' | 'success'; children: ReactNode; announce?: boolean }) {
+  return <div className={`alert alert-${tone}`} role={tone === 'danger' || announce ? 'alert' : undefined}><Icon name={tone === 'success' ? 'check' : tone === 'info' ? 'info' : 'alert'} />{<div>{children}</div>}</div>;
 }

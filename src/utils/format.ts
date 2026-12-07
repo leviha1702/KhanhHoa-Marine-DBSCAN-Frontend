@@ -8,7 +8,7 @@ export const METHOD_LABEL: Record<Method, string> = {
 };
 export const METHOD_CODE: Record<Method, string> = { baseline: 'F4.3', spatial: 'F4.4', network: 'F4.5', network_adaptive: 'F4.5' };
 export const MAIN_METHODS: Method[] = ['baseline', 'spatial', 'network'];
-export const ROLE_LABEL: Record<Role, string> = { researcher: 'Nhà nghiên cứu', admin: 'Quản trị viên' };
+export const ROLE_LABEL: Record<Role, string> = { viewer: 'Người xem', researcher: 'Nhà nghiên cứu', admin: 'Quản trị viên' };
 
 type Tone = 'info' | 'success' | 'warning' | 'danger' | 'neutral';
 export const RUN_STATUS: Record<RunStatus, { label: string; tone: Tone }> = {

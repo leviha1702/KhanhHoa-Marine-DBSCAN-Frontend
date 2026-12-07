@@ -4,13 +4,17 @@ import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { Loading } from '../../components/States';
 import { notificationApi } from '../../services/api';
+import { isAvailable } from '../../services/client';
+
+/** F6/F4 thông báo thuộc đợt sau: ở API thật Đợt 1 ẩn chuông. */
+const AVAILABLE = isAvailable('GET', '/notifications/unread-count');
 import { fmtDateTime } from '../../utils/format';
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const qc = useQueryClient();
-  const count = useQuery({ queryKey: ['notifications', 'count'], queryFn: notificationApi.unreadCount, refetchInterval: 5000 });
+  const count = useQuery({ queryKey: ['notifications', 'count'], queryFn: notificationApi.unreadCount, refetchInterval: 5000, enabled: AVAILABLE });
   const list = useQuery({ queryKey: ['notifications', 'list', 1], queryFn: () => notificationApi.list(1), enabled: open });
   const read = useMutation({ mutationFn: notificationApi.read, onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
   const readAll = useMutation({ mutationFn: notificationApi.readAll, onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
@@ -22,6 +26,7 @@ export function NotificationBell() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open]);
   const n = count.data?.count ?? 0;
+  if (!AVAILABLE) return null;
   return (
     <div className="dropdown" ref={ref}>
       <Button variant="ghost" iconOnly icon="bell" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}>

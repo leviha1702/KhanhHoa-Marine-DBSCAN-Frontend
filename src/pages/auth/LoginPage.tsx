@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { Button } from '../../components/Button';
 import { TextField } from '../../components/Field';
 import { Alert } from '../../components/States';
-import { homeFor, useAuth } from '../../features/auth/AuthContext';
+import { nextFor, useAuth } from '../../features/auth/AuthContext';
 import { USE_MOCK } from '../../services/client';
 import type { ApiError } from '../../services/types';
 
@@ -23,7 +23,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
   useEffect(() => { document.title = 'Đăng nhập - Phân cụm vùng biển'; }, []);
-  if (me) return <Navigate to={me.must_change_password ? '/doi-mat-khau?batbuoc=1' : sp.get('next') ?? homeFor(me.role)} replace />;
+  if (me) return <Navigate to={me.must_change_password ? '/doi-mat-khau?batbuoc=1' : nextFor(me.role, sp.get('next'))} replace />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -32,7 +32,7 @@ export default function LoginPage() {
     setBusy(true);
     try {
       const u = await login(email, password);
-      nav(u.must_change_password ? '/doi-mat-khau?batbuoc=1' : sp.get('next') ?? homeFor(u.role), { replace: true });
+      nav(u.must_change_password ? '/doi-mat-khau?batbuoc=1' : nextFor(u.role, sp.get('next')), { replace: true });
     } catch (e2) { setErr(e2 as ApiError); } finally { setBusy(false); }
   };
 
@@ -41,7 +41,7 @@ export default function LoginPage() {
       <p className="overline">Khu nghiên cứu và quản trị</p>
       <h1 style={{ fontSize: 26, lineHeight: '34px', marginBottom: 20 }}>Đăng nhập</h1>
       <form className="stack" onSubmit={submit} noValidate>
-        {err && <Alert tone={err.status === 429 || err.status === 403 ? 'warning' : 'danger'}>{err.message}{err.errors?.email && <><br />{err.errors.email[0]}</>}</Alert>}
+        {err && <Alert announce tone={err.status === 429 || err.status === 403 ? 'warning' : 'danger'}>{err.message}{err.errors?.email && <><br />{err.errors.email[0]}</>}</Alert>}
         <TextField label="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={Boolean(err) || undefined} autoFocus />
         <TextField label="Mật khẩu" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <Button type="submit" block loading={busy}>Đăng nhập</Button>

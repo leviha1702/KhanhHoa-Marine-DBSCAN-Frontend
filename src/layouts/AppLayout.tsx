@@ -5,12 +5,14 @@ import { Icon } from '../components/Icon';
 import { useAuth } from '../features/auth/AuthContext';
 import { FeedbackDialog } from '../features/feedback/FeedbackDialog';
 import { NotificationBell } from '../features/notifications/NotificationBell';
+import { USE_MOCK } from '../services/client';
 import type { Role } from '../services/types';
 import { RegionProvider, useRegion } from '../store/RegionContext';
 import { Brand } from './PublicLayout';
 import { UserMenu } from './UserMenu';
 
-const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string; icon: string; code: string }[] }[] = [
+/** ready: trang đã nối API thật ở Đợt 1. Trang khác vẫn mở được nhưng ghi rõ "Đợt sau" khi chạy với API thật. */
+const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string; icon: string; code: string; ready?: true }[] }[] = [
   { title: 'Nghiên cứu', roles: ['researcher'], items: [
     { to: '/app/chay', label: 'Cấu hình và chạy', icon: 'run', code: 'S05' },
     { to: '/app/lo', label: 'Chạy hàng loạt', icon: 'batch', code: 'S06' },
@@ -25,14 +27,14 @@ const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string
     { to: '/app/bao-cao', label: 'Xuất báo cáo', icon: 'report', code: 'S09' },
   ] },
   { title: 'Dữ liệu', roles: ['researcher', 'admin'], items: [
-    { to: '/app/du-lieu', label: 'Dữ liệu và thống kê', icon: 'database', code: 'S11' },
-    { to: '/app/mang-luoi', label: 'Mạng lưới', icon: 'network', code: 'S13' },
+    { to: '/app/du-lieu', label: 'Dữ liệu và thống kê', icon: 'database', code: 'S11', ready: true },
+    { to: '/app/mang-luoi', label: 'Mạng lưới', icon: 'network', code: 'S13', ready: true },
   ] },
   { title: 'Quản trị', roles: ['admin'], items: [
-    { to: '/app/quan-tri/vung', label: 'Vùng và dữ liệu', icon: 'map', code: 'S12' },
+    { to: '/app/quan-tri/vung', label: 'Vùng và dữ liệu', icon: 'map', code: 'S12', ready: true },
     { to: '/app/quan-tri/cong-bo', label: 'Công bố kết quả', icon: 'publish', code: 'S14' },
     { to: '/app/lan-chay', label: 'Lần chạy (xem)', icon: 'log', code: 'S07' },
-    { to: '/app/quan-tri/tai-khoan', label: 'Tài khoản', icon: 'users', code: 'S15' },
+    { to: '/app/quan-tri/tai-khoan', label: 'Tài khoản', icon: 'users', code: 'S15', ready: true },
     { to: '/app/quan-tri/nhat-ky', label: 'Nhật ký hệ thống', icon: 'shield', code: 'S16' },
     { to: '/app/quan-tri/phan-hoi', label: 'Phản hồi', icon: 'message', code: 'S17' },
   ] },
@@ -90,7 +92,7 @@ export function AppLayout() {
               <h2>{g.title}</h2>
               {g.items.map((it) => (
                 <NavLink key={it.to + it.label} to={it.to} end={it.to === '/app/lan-chay' ? false : undefined}>
-                  <Icon name={it.icon} />{it.label}
+                  <Icon name={it.icon} />{it.label}{!USE_MOCK && !it.ready && <span className="nav-later" title="Chưa có API thật ở Đợt 1">Đợt sau</span>}
                 </NavLink>
               ))}
             </div>
@@ -98,7 +100,7 @@ export function AppLayout() {
           <div className="sidebar-group">
             <h2>Công khai</h2>
             <NavLink to="/" end><Icon name="map" />Bản đồ công khai</NavLink>
-            <NavLink to="/so-sanh-ban-do"><Icon name="compare" />Hai bản đồ song song</NavLink>
+            <NavLink to="/so-sanh-ban-do"><Icon name="compare" />Hai bản đồ song song{!USE_MOCK && <span className="nav-later" title="Chưa có API thật ở Đợt 1">Đợt sau</span>}</NavLink>
           </div>
         </nav>
         <div className={`sidebar-backdrop${open ? ' is-open' : ''}`} onClick={() => setOpen(false)} aria-hidden="true" />

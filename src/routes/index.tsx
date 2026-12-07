@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ComponentType } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { Loading } from '../components/States';
-import { homeFor, RequireAuth, useAuth } from '../features/auth/AuthContext';
+import { homeFor, RequireAuth, STAFF, useAuth } from '../features/auth/AuthContext';
 import { AppLayout } from '../layouts/AppLayout';
 import { PublicLayout } from '../layouts/PublicLayout';
 import { ForbiddenPage, NotFoundPage } from '../pages/StatusPages';
@@ -34,7 +34,7 @@ export const router = createBrowserRouter([
   },
   {
     path: 'app',
-    element: <RequireAuth><AppLayout /></RequireAuth>,
+    element: <RequireAuth roles={STAFF}><AppLayout /></RequireAuth>,
     children: [
       { index: true, element: <AppIndex /> },
       { path: 'chay', element: <RequireAuth roles={['researcher']}>{p(() => import('../pages/app/RunConfigPage'))}</RequireAuth> },

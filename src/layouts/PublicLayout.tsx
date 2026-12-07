@@ -39,8 +39,8 @@ export function PublicLayout() {
             <Button variant="ghost" icon="message" onClick={() => setFb(true)}><span className="hide-sm">Phản hồi</span></Button>
             {me ? (
               <>
-                <ButtonLink variant="secondary" compact to={homeFor(me.role)}>Khu làm việc</ButtonLink>
-                <NotificationBell />
+                {me.role !== 'viewer' && <><ButtonLink variant="secondary" compact to={homeFor(me.role)}>Khu làm việc</ButtonLink>
+                <NotificationBell /></>}
                 <UserMenu />
               </>
             ) : <ButtonLink variant="secondary" to="/dang-nhap">Đăng nhập</ButtonLink>}

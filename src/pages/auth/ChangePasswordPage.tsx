@@ -10,7 +10,7 @@ import type { ApiError } from '../../services/types';
 
 /** S04 - F1.3 đổi mật khẩu; F1.7 bắt buộc đổi sau khi được cấp mật khẩu tạm. */
 export default function ChangePasswordPage() {
-  const { me, refresh } = useAuth();
+  const { me, refresh, forget } = useAuth();
   const [sp] = useSearchParams();
   const nav = useNavigate();
   const toast = useToast();
@@ -33,7 +33,14 @@ export default function ChangePasswordPage() {
     if (Object.keys(l).length) return;
     setBusy(true);
     try {
-      await authApi.changePassword(cur, pw);
+      const r = await authApi.changePassword(cur, pw, pw2);
+      if (r.relogin) {
+        // Máy chủ đã đăng xuất mọi phiên của tài khoản (F1.3): đăng nhập lại bằng mật khẩu mới.
+        // Xóa phiên ở client; RequireAuth chuyển về /dang-nhap (không kèm next), đăng nhập lại sẽ về trang chủ của vai trò.
+        forget();
+        toast({ tone: 'success', title: 'Đã đổi mật khẩu', text: 'Đăng nhập lại bằng mật khẩu mới.' });
+        return;
+      }
       toast({ tone: 'success', title: 'Đã đổi mật khẩu' });
       await refresh();
       nav(me ? homeFor(me.role) : '/', { replace: true });
