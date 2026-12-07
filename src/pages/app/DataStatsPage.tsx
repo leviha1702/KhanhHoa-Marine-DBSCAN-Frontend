@@ -17,10 +17,12 @@ function DataStats({ regionId, versionId }: { regionId: number; versionId: numbe
   const months = useMonths(regionId);
   const versions = useQuery({ queryKey: ['versions', regionId], queryFn: () => dataApi.versions(regionId) });
   const [version, setVersion] = useState(versionId);
-  const [month, setMonth] = useState('2023-07');
+  const [picked, setPicked] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const stats = useQuery({ queryKey: ['stats', version, month], queryFn: () => dataApi.stats(version, month) });
-  const rows = useQuery({ queryKey: ['observations', version, month, page], queryFn: () => dataApi.observations(version, month, page), placeholderData: (p) => p });
+  const list = months.data?.months ?? [];
+  const month = picked && list.includes(picked) ? picked : list[list.length - 1] ?? '';
+  const stats = useQuery({ queryKey: ['stats', version, month], queryFn: () => dataApi.stats(version, month), enabled: !!month });
+  const rows = useQuery({ queryKey: ['observations', version, month, page], queryFn: () => dataApi.observations(version, month, page), enabled: !!month, placeholderData: (p) => p });
   return (
     <div className="page">
       <PageHeader overline="Dữ liệu" title="Dữ liệu và thống kê" code="F2.5" description="Số đo tầng mặt theo tháng của phiên bản dữ liệu (GLORYS12V1, lưới 1/12°)." />
@@ -28,8 +30,8 @@ function DataStats({ regionId, versionId }: { regionId: number; versionId: numbe
         <SelectField label="Phiên bản dữ liệu" value={version} onChange={(e) => { setVersion(Number(e.target.value)); setPage(1); }}>
           {versions.data?.map((v) => <option key={v.id} value={v.id}>{v.code}{v.is_active ? ' (đang dùng)' : ''}</option>)}
         </SelectField>
-        <SelectField label="Tháng" value={month} onChange={(e) => { setMonth(e.target.value); setPage(1); }}>
-          {months.data?.months.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}
+        <SelectField label="Tháng" value={month} onChange={(e) => { setPicked(e.target.value); setPage(1); }}>
+          {list.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}
         </SelectField>
       </div>
       {stats.isError ? <ErrorState error={stats.error} onRetry={() => stats.refetch()} /> : (
@@ -37,7 +39,7 @@ function DataStats({ regionId, versionId }: { regionId: number; versionId: numbe
           <Stat label="Số ô hợp lệ" value={stats.data ? fmtInt(stats.data.valid_cells) : '…'} />
           <Stat label="Nhiệt độ min - max (°C)" value={stats.data ? `${fmt(stats.data.t.min)} - ${fmt(stats.data.t.max)}` : '…'} hint={stats.data ? `TB ${fmt(stats.data.t.mean)} · độ lệch chuẩn ${fmt(stats.data.t.std)}` : undefined} />
           <Stat label="Độ mặn min - max (PSU)" value={stats.data ? `${fmt(stats.data.s.min)} - ${fmt(stats.data.s.max)}` : '…'} hint={stats.data ? `TB ${fmt(stats.data.s.mean)} · độ lệch chuẩn ${fmt(stats.data.s.std)}` : undefined} />
-          <Stat label="Tháng" value={fmtMonth(month)} />
+          <Stat label="Tháng" value={month ? fmtMonth(month) : '…'} />
         </div>
       )}
       <QueryState query={rows} loading={<SkeletonRows rows={10} cols={8} />} isEmpty={(d) => !d.data.length} empty={<Empty title="Không có số đo cho tháng này" />}>

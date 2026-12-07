@@ -2,15 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { SelectField, TextField } from '../../components/Field';
+import { TextField } from '../../components/Field';
 import { Icon } from '../../components/Icon';
 import { ConfirmDialog, Modal } from '../../components/Modal';
-import { PageHeader } from '../../components/Page';
+import { PageHeader, Stat } from '../../components/Page';
 import { Alert, Empty, Loading, QueryState, SkeletonRows } from '../../components/States';
 import { useToast } from '../../components/Toast';
 import { dataApi } from '../../services/api';
-import type { ApiError, DatasetVersion, Region } from '../../services/types';
-import { fmt, fmtDateTime, fmtInt, fmtMonth } from '../../utils/format';
+import { isAvailable } from '../../services/client';
+import type { ApiError, DatasetVersion, ImportPreview, Region } from '../../services/types';
+import { fmt, fmtDateTime, fmtInt, fmtMonth, fmtMs } from '../../utils/format';
 
 const BBoxPreview = lazy(() => import('../../features/map/BBoxPreview'));
 
@@ -23,9 +24,18 @@ function RegionForm({ region, onClose }: { region: Region | null; onClose: () =>
     mutationFn: () => (region ? dataApi.updateRegion(region.id, v) : dataApi.createRegion(v)),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['regions'] }); qc.invalidateQueries({ queryKey: ['public', 'regions'] }); toast({ tone: 'success', title: region ? 'Đã lưu vùng' : 'Đã tạo vùng' }); onClose(); },
   });
-  const e = (m.error as ApiError | null)?.errors ?? {};
+  const [local, setLocal] = useState<Record<string, string>>({});
+  const e = { ...((m.error as ApiError | null)?.errors ?? {}), ...Object.fromEntries(Object.entries(local).map(([k, x]) => [k, [x]])) };
   const num = (k: keyof typeof v) => (ev: { target: { value: string } }) => setV({ ...v, [k]: Number(ev.target.value) });
-  const submit = (ev: FormEvent) => { ev.preventDefault(); m.mutate(); };
+  const submit = (ev: FormEvent) => {
+    ev.preventDefault();
+    const l: Record<string, string> = {};
+    if (!v.name.trim()) l.name = 'Vui lòng nhập tên.';
+    if (!(v.lat_min < v.lat_max)) l.lat_max = 'Vĩ độ max phải lớn hơn vĩ độ min.';
+    if (!(v.lon_min < v.lon_max)) l.lon_max = 'Kinh độ max phải lớn hơn kinh độ min.';
+    setLocal(l);
+    if (!Object.keys(l).length) m.mutate();
+  };
   return (
     <Modal open title={region ? `Sửa vùng ${region.name}` : 'Khai báo vùng nghiên cứu'} onClose={onClose} wide
       actions={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button type="submit" form="region-form" loading={m.isPending}>{region ? 'Lưu' : 'Xác nhận và lưu'}</Button></>}>
@@ -46,6 +56,66 @@ function RegionForm({ region, onClose }: { region: Region | null; onClose: () =>
   );
 }
 
+const REASON: Record<string, string> = { format: 'sai định dạng', nan: 'ô đất liền / thiếu giá trị', outside: 'ngoài khung vùng', duplicate: 'trùng ô và tháng' };
+const CAN_DOWNLOAD = isAvailable('POST', '/regions/0/downloads');
+
+/** Hộp xác nhận nhập sau khi kiểm tra tệp (F2.3, F2.4). */
+function PreviewDialog({ p, code, onCode, onClose, onConfirm, loading, error }: {
+  p: ImportPreview; code: string; onCode: (v: string) => void; onClose: () => void;
+  onConfirm: (mode: 'skip' | 'overwrite') => void; loading: boolean; error: ApiError | null;
+}) {
+  const [mode, setMode] = useState<'skip' | 'overwrite'>('skip');
+  const reasons = Object.entries(p.skipped_by_reason ?? {}).filter(([, n]) => n);
+  return (
+    <Modal open wide title={`Kiểm tra tệp ${p.file_name}`} onClose={onClose}
+      actions={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button onClick={() => onConfirm(mode)} loading={loading} disabled={!p.valid_rows} data-autofocus>Xác nhận nhập</Button></>}>
+      <div className="stack">
+        {error && <Alert tone="danger">{error.errors?.upload_id?.[0] ?? error.message}</Alert>}
+        <div className="grid-4">
+          <Stat label="Tổng số dòng" value={fmtInt(p.total_rows)} />
+          <Stat label="Dòng hợp lệ" value={fmtInt(p.valid_rows)} />
+          <Stat label="Số ô biển" value={fmtInt(p.cells)} />
+          <Stat label="Khoảng tháng" value={p.period_from ? `${fmtMonth(p.period_from)} - ${fmtMonth(p.period_to!)}` : '-'} hint={`${fmtInt(p.months)} tháng`} />
+        </div>
+        {reasons.length > 0
+          ? <Alert tone="info">Bỏ qua {fmtInt(p.skipped_rows)} dòng: {reasons.map(([k, n]) => `${fmtInt(n)} ${REASON[k] ?? k}`).join(', ')}.</Alert>
+          : <Alert tone="success">Không có dòng nào bị bỏ qua.</Alert>}
+        {(p.warnings ?? []).map((w) => <Alert key={w} tone="warning">{w}</Alert>)}
+        {p.existing_version && (
+          <fieldset className="fieldset">
+            <legend>Tệp này đã nhập ở phiên bản {p.existing_version.code} ({fmtInt(p.existing_version.row_count)} dòng)</legend>
+            <label className="row"><input type="radio" name="dup" checked={mode === 'skip'} onChange={() => setMode('skip')} /> Bỏ qua dòng đã có (không sinh dòng trùng)</label>
+            <label className="row"><input type="radio" name="dup" checked={mode === 'overwrite'} onChange={() => setMode('overwrite')} /> Ghi đè giá trị đã có</label>
+          </fieldset>
+        )}
+        {!p.existing_version && <TextField label="Mã phiên bản (tùy chọn)" value={code} onChange={(e) => onCode(e.target.value)} placeholder="Ví dụ GLORYS12V1-2020-2024" />}
+        <details>
+          <summary className="text-small">20 dòng đầu và kết quả kiểm tra</summary>
+          <div className="table-wrap" style={{ maxHeight: 260, overflow: 'auto' }}><table className="table">
+            <thead><tr><th className="num">Dòng</th><th>Kết quả</th></tr></thead>
+            <tbody>{p.rows.map((r) => <tr key={r.line}><td className="num">{r.line}</td><td>{r.status === 'ok' ? 'Hợp lệ' : r.status}</td></tr>)}</tbody>
+          </table></div>
+        </details>
+        <p className="text-small text-muted">Tệp gốc đã lưu ở MinIO ({p.upload_id.slice(0, 12)}…). Nhập chạy trong hàng đợi; danh sách phiên bản tự cập nhật.</p>
+      </div>
+    </Modal>
+  );
+}
+
+function ImportSummary({ v }: { v: DatasetVersion }) {
+  const r = v.import;
+  if (!r) return null;
+  if (v.status === 'importing') return <span className="text-small text-muted">Đã đọc {fmtInt(r.processed_rows ?? 0)} dòng…</span>;
+  if (v.status === 'failed') return <span className="text-small" style={{ color: 'var(--color-danger-text)' }}>{r.message ?? 'Nhập lỗi.'}</span>;
+  if (r.inserted_rows == null) return null;
+  return (
+    <span className="text-small text-muted">
+      Mới {fmtInt(r.inserted_rows)} · cập nhật {fmtInt(r.updated_rows)} · giữ nguyên {fmtInt(r.unchanged_rows)}
+      {r.skipped_rows ? ` · bỏ qua ${fmtInt(r.skipped_rows)}` : ''} · {fmtMs(r.duration_ms)}
+    </span>
+  );
+}
+
 function Versions({ region }: { region: Region }) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -55,60 +125,65 @@ function Versions({ region }: { region: Region }) {
   const [del, setDel] = useState<DatasetVersion | null>(null);
   const [dl, setDl] = useState({ from: '2020-01', to: '2024-12' });
   const versions = useQuery({ queryKey: ['versions', region.id], queryFn: () => dataApi.versions(region.id), refetchInterval: (q) => (q.state.data?.some((x) => x.status === 'importing') ? 1000 : false) });
-  const inv = () => { qc.invalidateQueries({ queryKey: ['versions'] }); qc.invalidateQueries({ queryKey: ['regions'] }); };
-  const upload = useMutation({ mutationFn: (f: File) => dataApi.upload(region.id, { file_name: f.name, size: f.size, code }), onSuccess: () => { inv(); toast({ tone: 'info', title: 'Đã tải tệp lên, đang nhập', text: 'Hệ thống kiểm cột, loại ô đất liền và giá trị thiếu rồi ghi vào CSDL.' }); } });
-  const activate = useMutation({ mutationFn: dataApi.activateVersion, onSuccess: () => { inv(); toast({ tone: 'success', title: 'Đã kích hoạt phiên bản dữ liệu' }); } });
-  const remove = useMutation({ mutationFn: (id: number) => dataApi.deleteVersion(id), onSuccess: () => { inv(); setDel(null); toast({ tone: 'success', title: 'Đã xóa phiên bản' }); }, onError: (e) => { setDel(null); toast({ tone: 'error', title: 'Không xóa được', text: (e as Error).message }); } });
+  const inv = () => { qc.invalidateQueries({ queryKey: ['versions'] }); qc.invalidateQueries({ queryKey: ['regions'] }); qc.invalidateQueries({ queryKey: ['public'] }); };
+  const preview = useMutation({ mutationFn: (f: File) => dataApi.preview(region.id, f) });
+  const confirm = useMutation({
+    mutationFn: (mode: 'skip' | 'overwrite') => dataApi.importVersion(region.id, { upload_id: preview.data!.upload_id, code: code || undefined, on_duplicate: mode }),
+    onSuccess: (v) => { preview.reset(); setCode(''); inv(); toast({ tone: 'info', title: `Đang nhập phiên bản ${v.code}`, text: 'Hệ thống ghi ô lưới và số đo vào CSDL trong hàng đợi.' }); },
+  });
+  const activate = useMutation({ mutationFn: dataApi.activateVersion, onSuccess: () => { inv(); toast({ tone: 'success', title: 'Đã kích hoạt phiên bản dữ liệu' }); }, onError: (e) => toast({ tone: 'error', title: 'Không kích hoạt được', text: (e as Error).message }) });
+  const remove = useMutation({ mutationFn: (id: number) => dataApi.deleteVersion(id), onSuccess: (r) => { inv(); setDel(null); toast({ tone: 'success', title: 'Đã xóa phiên bản', text: r.deleted_observations != null ? `Đã xóa ${fmtInt(r.deleted_observations)} dòng số đo.` : undefined }); }, onError: (e) => { setDel(null); toast({ tone: 'error', title: 'Không xóa được', text: (e as Error).message }); } });
   const download = useMutation({ mutationFn: () => dataApi.download(region.id, { month_from: dl.from, month_to: dl.to }) });
-  const pick = (f: File | undefined) => { if (f) upload.mutate(f); };
+  const pick = (f: File | undefined) => { if (f) { confirm.reset(); preview.mutate(f); } if (input.current) input.current.value = ''; };
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files[0]); };
-  const upErr = upload.error as ApiError | null;
+  const upErr = preview.error as ApiError | null;
   return (
     <div className="stack">
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <section className="panel stack" aria-label="Nhập dữ liệu CSV">
           <h3 style={{ fontSize: 16 }}>Nhập CSV <span className="mono text-muted" style={{ fontSize: 13 }}>F2.3 · F2.4</span></h3>
-          <TextField label="Mã phiên bản (tùy chọn)" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Ví dụ GLORYS12V1-2020-2024" />
           <div className={`dropzone${over ? ' is-over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop} onClick={() => input.current?.click()}>
             <Icon name="upload" size={24} />
             <p style={{ marginTop: 8 }}><b>Kéo thả tệp CSV vào đây</b> hoặc <button type="button" className="btn btn-ghost btn-compact" onClick={(e) => { e.stopPropagation(); input.current?.click(); }}>chọn tệp</button></p>
             <p className="text-small text-muted">Cột: time, row, col, latitude, longitude, thetao, so, uo, vo · tối đa 50 MB</p>
             <input ref={input} type="file" accept=".csv,text/csv" className="sr-only" aria-label="Chọn tệp CSV" onChange={(e) => pick(e.target.files?.[0])} />
           </div>
-          {upload.isPending && <Loading label="Đang tải tệp lên MinIO..." />}
+          {preview.isPending && <Loading label="Đang tải tệp lên MinIO và kiểm tra từng dòng..." />}
           {upErr && <Alert tone="danger">{upErr.errors?.file?.[0] ?? upErr.message}</Alert>}
         </section>
         <section className="panel stack" aria-label="Tải từ Copernicus">
-          <h3 style={{ fontSize: 16 }}>Tải từ Copernicus Marine <span className="mono text-muted" style={{ fontSize: 13 }}>F2.2</span></h3>
+          <h3 style={{ fontSize: 16 }}>Tải từ Copernicus Marine <span className="mono text-muted" style={{ fontSize: 13 }}>F2.2</span>{!CAN_DOWNLOAD && <> <Badge>Đợt sau</Badge></>}</h3>
           <p className="text-small text-muted">Tải NetCDF GLORYS12V1 tầng mặt (thetao, so, uo, vo) theo khung vùng rồi chuyển sang CSV bằng script Python.</p>
+          {!CAN_DOWNLOAD && <Alert tone="info">Chưa làm ở Đợt 1. Dùng tệp CSV đã chuẩn bị sẵn (data/copernicus/khanh_hoa_2020_2024.csv) ở khung bên trái.</Alert>}
           <div className="grid-2">
-            <TextField label="Từ tháng" type="month" value={dl.from} onChange={(e) => setDl({ ...dl, from: e.target.value })} />
-            <TextField label="Đến tháng" type="month" value={dl.to} onChange={(e) => setDl({ ...dl, to: e.target.value })} />
+            <TextField label="Từ tháng" type="month" value={dl.from} onChange={(e) => setDl({ ...dl, from: e.target.value })} disabled={!CAN_DOWNLOAD} />
+            <TextField label="Đến tháng" type="month" value={dl.to} onChange={(e) => setDl({ ...dl, to: e.target.value })} disabled={!CAN_DOWNLOAD} />
           </div>
-          <div className="row"><Button variant="secondary" icon="download" loading={download.isPending} onClick={() => download.mutate()}>Tải dữ liệu</Button></div>
+          <div className="row"><Button variant="secondary" icon="download" loading={download.isPending} disabled={!CAN_DOWNLOAD} onClick={() => download.mutate()}>Tải dữ liệu</Button></div>
           {download.isError && <Alert tone="warning">{(download.error as Error).message}</Alert>}
         </section>
       </div>
       <h3 style={{ fontSize: 16 }}>Phiên bản dữ liệu <span className="mono text-muted" style={{ fontSize: 13 }}>F2.6</span></h3>
-      <QueryState query={versions} loading={<SkeletonRows cols={6} />} isEmpty={(d) => !d.length} empty={<Empty title="Vùng chưa có dữ liệu" text="Nhập tệp CSV hoặc tải từ Copernicus để tạo phiên bản dữ liệu đầu tiên." />}>
+      <QueryState query={versions} loading={<SkeletonRows cols={6} />} isEmpty={(d) => !d.length} empty={<Empty title="Vùng chưa có dữ liệu" text="Nhập tệp CSV để tạo phiên bản dữ liệu đầu tiên. Phiên bản đầu tiên tự được kích hoạt." />}>
         {(d) => (
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>Mã</th><th>Khoảng tháng</th><th>Tệp gốc</th><th className="num">Số dòng</th><th>Trạng thái</th><th>Nhập lúc</th><th className="actions"><span className="sr-only">Thao tác</span></th></tr></thead>
+            <thead><tr><th>Mã</th><th>Khoảng tháng</th><th>Tệp gốc (MinIO)</th><th className="num">Số dòng</th><th>Trạng thái</th><th>Nhập lúc</th><th className="actions"><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>{d.map((x) => (
               <tr key={x.id}>
-                <td>{x.code}</td><td>{fmtMonth(x.period_from)} - {fmtMonth(x.period_to)}</td><td className="mono text-small">{x.file_path}</td><td className="num">{fmtInt(x.row_count)}</td>
-                <td>{x.status === 'importing' ? <Badge tone="warning">Đang nhập</Badge> : x.status === 'failed' ? <Badge tone="danger">Lỗi</Badge> : x.is_active ? <Badge tone="success">Đang dùng</Badge> : <Badge>Sẵn sàng</Badge>}</td>
+                <td>{x.code}<br /><ImportSummary v={x} /></td><td>{fmtMonth(x.period_from)} - {fmtMonth(x.period_to)}</td><td className="mono text-small" style={{ maxWidth: 220, overflowWrap: 'anywhere' }}>{x.file_path}</td><td className="num">{fmtInt(x.row_count)}</td>
+                <td>{x.status === 'importing' ? <Badge tone="warning">Đang nhập</Badge> : x.status === 'failed' ? <Badge tone="danger">Lỗi</Badge> : x.is_active ? <Badge tone="success">Đang dùng</Badge> : <Badge>Lưu trữ</Badge>}</td>
                 <td className="text-small">{fmtDateTime(x.created_at)}</td>
                 <td className="actions">
                   {!x.is_active && x.status === 'ready' && <Button variant="secondary" compact onClick={() => activate.mutate(x.id)} loading={activate.isPending && activate.variables === x.id}>Kích hoạt</Button>}{' '}
-                  <Button variant="ghost" compact iconOnly icon="trash" disabled={x.is_active} onClick={() => setDel(x)}>{`Xóa phiên bản ${x.code}`}</Button>
+                  <Button variant="ghost" compact iconOnly icon="trash" disabled={x.is_active || x.status === 'importing'} onClick={() => setDel(x)}>{`Xóa phiên bản ${x.code}`}</Button>
                 </td>
               </tr>
             ))}</tbody>
           </table></div>
         )}
       </QueryState>
-      <ConfirmDialog open={del != null} title={`Xóa phiên bản ${del?.code}?`} message="Xóa số đo của phiên bản này và tệp gốc trong MinIO. Không xóa được nếu đã có lần chạy dùng phiên bản này." confirmLabel="Xóa" danger loading={remove.isPending} onConfirm={() => remove.mutate(del!.id)} onClose={() => setDel(null)} />
+      {preview.data && <PreviewDialog p={preview.data} code={code} onCode={setCode} onClose={() => preview.reset()} onConfirm={(m) => confirm.mutate(m)} loading={confirm.isPending} error={confirm.error as ApiError | null} />}
+      <ConfirmDialog open={del != null} title={`Xóa phiên bản ${del?.code}?`} message="Xóa số đo của phiên bản này và tệp gốc trong MinIO (nếu không phiên bản nào khác dùng). Không xóa được phiên bản đang dùng." confirmLabel="Xóa" danger loading={remove.isPending} onConfirm={() => remove.mutate(del!.id)} onClose={() => setDel(null)} />
     </div>
   );
 }

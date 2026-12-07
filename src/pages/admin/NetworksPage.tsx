@@ -2,17 +2,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { SelectField } from '../../components/Field';
+import { SelectField, TextField } from '../../components/Field';
 import { PageHeader, Stat } from '../../components/Page';
 import { Alert, Empty, ErrorState, Loading, QueryState, SkeletonRows } from '../../components/States';
 import { useToast } from '../../components/Toast';
 import { usePermission } from '../../features/auth/AuthContext';
 import { GridMap } from '../../features/map/GridMap';
-import { useGrid } from '../../features/map/useMapData';
+import { useGrid, useMonths } from '../../features/map/useMapData';
 import { RegionGate } from '../../features/region/RegionGate';
 import { dataApi } from '../../services/api';
 import type { ApiError } from '../../services/types';
-import { fmtDateTime, fmtInt } from '../../utils/format';
+import { fmt, fmtDateTime, fmtInt, fmtMonth } from '../../utils/format';
 
 /** S13 - F3.1-F3.3 dựng mạng lưới (quản trị), F3.4 xem mạng lưới trên bản đồ. */
 export default function NetworksPage() {
@@ -30,6 +30,18 @@ function Networks({ regionId }: { regionId: number }) {
   const [h, setH] = useState(2);
   const current = nets.data?.find((n) => n.id === view) ?? nets.data?.find((n) => n.status === 'ready');
   const edges = useQuery({ queryKey: ['edges', current?.id], queryFn: () => dataApi.edges(current!.id), enabled: current?.status === 'ready' });
+  const months = useMonths(regionId);
+  const [w, setW] = useState({ month: '', alpha: 1, beta: 1, gamma: 0.5 });
+  const [wq, setWq] = useState<typeof w | null>(null);
+  const weights = useQuery({ queryKey: ['edge-weights', current?.id, wq], queryFn: () => dataApi.edges(current!.id, wq!), enabled: current?.status === 'ready' && wq != null, retry: false });
+  const wStats = useMemo(() => {
+    const ws = weights.data?.weights;
+    if (!ws?.length) return null;
+    let min = Infinity, max = -Infinity, sum = 0;
+    for (const x of ws) { if (x < min) min = x; if (x > max) max = x; sum += x; }
+    return { min, max, mean: sum / ws.length, n: ws.length };
+  }, [weights.data]);
+  const weightMonth = w.month || months.data?.months.at(-1) || '';
   const build = useMutation({ mutationFn: () => dataApi.buildNetwork(regionId, { connectivity: conn, h }), onSuccess: (n) => { qc.invalidateQueries({ queryKey: ['networks'] }); setView(n.id); toast({ tone: 'info', title: `Đang dựng mạng lưới #${n.id}` }); } });
   const colors = useMemo(() => grid.data?.cells.map(() => '#27273F') ?? null, [grid.data]);
   const submit = (e: FormEvent) => { e.preventDefault(); build.mutate(); };
@@ -39,9 +51,9 @@ function Networks({ regionId }: { regionId: number }) {
       {is('admin') && (
         <form className="panel row" style={{ alignItems: 'flex-end', marginBottom: 16 }} onSubmit={submit} noValidate aria-label="Dựng mạng lưới">
           <SelectField label="Kiểu lân cận" value={conn} onChange={(e) => setConn(Number(e.target.value) as 4 | 8)}><option value={4}>4 hướng</option><option value={8}>8 hướng</option></SelectField>
-          <SelectField label="Số bước tối đa h" value={h} onChange={(e) => setH(Number(e.target.value))}>{[1, 2, 3].map((x) => <option key={x} value={x}>{x}</option>)}</SelectField>
+          <SelectField label="Số bước tối đa h" value={h} onChange={(e) => setH(Number(e.target.value))}>{[1, 2, 3, 4, 5].map((x) => <option key={x} value={x}>{x}</option>)}</SelectField>
           <Button type="submit" icon="network" loading={build.isPending}>Dựng mạng lưới</Button>
-          {build.isError && <Alert tone="danger">{(build.error as ApiError).message}</Alert>}
+          {build.isError && <Alert tone="danger">{(build.error as ApiError).errors?.connectivity?.[0] ?? (build.error as ApiError).message}</Alert>}
         </form>
       )}
       <QueryState query={nets} loading={<SkeletonRows cols={6} rows={2} />} isEmpty={(d) => !d.length} empty={<Empty title="Vùng chưa có mạng lưới" text={is('admin') ? 'Dựng mạng lưới ở trên trước khi chạy DBSCAN cải tiến.' : 'Quản trị viên cần dựng mạng lưới trước khi chạy DBSCAN cải tiến.'} />}>
@@ -52,7 +64,7 @@ function Networks({ regionId }: { regionId: number }) {
               <tbody>{d.map((n) => (
                 <tr key={n.id} style={n.id === current?.id ? { background: 'var(--color-primary-subtle)' } : undefined}>
                   <td className="mono">#{n.id}</td><td>{n.connectivity} hướng</td><td className="num">{n.h}</td><td className="num">{fmtInt(n.node_count)}</td><td className="num">{fmtInt(n.edge_count)}</td>
-                  <td>{n.status === 'ready' ? <Badge tone="success">Sẵn sàng</Badge> : n.status === 'building' ? <Badge tone="warning">Đang dựng</Badge> : <Badge tone="danger">Lỗi</Badge>}</td>
+                  <td>{n.status === 'ready' ? <Badge tone="success">Sẵn sàng</Badge> : n.status === 'building' ? <Badge tone="warning">Đang dựng</Badge> : <span title={n.message ?? undefined}><Badge tone="danger">Lỗi</Badge></span>}</td>
                   <td className="text-small">{fmtDateTime(n.created_at)}</td>
                   <td className="actions"><Button variant="secondary" compact disabled={n.status !== 'ready'} onClick={() => setView(n.id)} aria-pressed={n.id === current?.id}>Xem trên bản đồ</Button></td>
                 </tr>
@@ -69,7 +81,22 @@ function Networks({ regionId }: { regionId: number }) {
                   <Stat label="Số nút" value={fmtInt(current.node_count)} />
                   <Stat label="Số cạnh (hiển thị)" value={edges.data ? fmtInt(edges.data.edges.length) : '…'} />
                   <Stat label="Bậc trung bình" value={edges.data?.degree_avg ?? '…'} hint="Số cạnh trung bình mỗi nút" />
-                  <p className="text-small text-muted">Khoảng cách cạnh lưu theo tọa độ hai ô; phần trọng số theo nhiệt độ, độ mặn, dòng chảy tính lúc chạy từng tháng.</p>
+                  <Stat label="Nút cô lập" value={fmtInt(edges.data?.isolated_count ?? current.isolated_count)} hint="Ô biển không nối được ô kề nào" />
+                  <form className="panel stack" aria-label="Xem trọng số cạnh F3.3" onSubmit={(e) => { e.preventDefault(); setWq({ ...w, month: weightMonth }); }} noValidate>
+                    <b style={{ fontSize: 14 }}>Trọng số cạnh theo tháng <span className="mono text-muted">F3.3</span></b>
+                    <SelectField label="Tháng" value={weightMonth} onChange={(e) => setW({ ...w, month: e.target.value })}>
+                      {months.data?.months.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}
+                    </SelectField>
+                    <div className="grid-3">
+                      <TextField label="α (nhiệt độ)" type="number" step="0.1" min={0} value={w.alpha} onChange={(e) => setW({ ...w, alpha: Number(e.target.value) })} />
+                      <TextField label="β (độ mặn)" type="number" step="0.1" min={0} value={w.beta} onChange={(e) => setW({ ...w, beta: Number(e.target.value) })} />
+                      <TextField label="γ (dòng chảy)" type="number" step="0.1" min={0} max={10} value={w.gamma} onChange={(e) => setW({ ...w, gamma: Number(e.target.value) })} />
+                    </div>
+                    <Button type="submit" variant="secondary" compact loading={weights.isFetching}>Tính trọng số</Button>
+                    {weights.isError && <Alert tone="danger">{(weights.error as ApiError).message}</Alert>}
+                    {wStats && <p className="text-small">{fmtInt(wStats.n)} cạnh · nhỏ nhất {fmt(wStats.min, 3)} · trung bình {fmt(wStats.mean, 3)} · lớn nhất {fmt(wStats.max, 3)}</p>}
+                  </form>
+                  <p className="text-small text-muted">w = exp(-α·ΔT² - β·ΔS²)·(1 + γ·|cos θ|), ΔT, ΔS chuẩn hóa theo tháng; θ là góc giữa dòng chảy và hướng cạnh. Khoảng cách cạnh (km) lưu khi dựng; trọng số tính lúc chạy.</p>
                 </div>
               </div>
             )}
