@@ -36,10 +36,10 @@ export function PublicLayout() {
             {PUBLIC_NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end}>{n.label}</NavLink>)}
           </nav>
           <div className="topbar-actions">
-            <Button variant="ghost" icon="message" onClick={() => setFb(true)}><span className="hide-sm">Phản hồi</span></Button>
+            <Button variant="ghost" icon="message" aria-label="Phản hồi" onClick={() => setFb(true)}><span className="hide-md">Phản hồi</span></Button>
             {me ? (
               <>
-                {me.role !== 'viewer' && <><ButtonLink variant="secondary" compact to={homeFor(me.role)}>Khu làm việc</ButtonLink>
+                {me.role !== 'viewer' && <><ButtonLink variant="secondary" compact className="hide-sm" to={homeFor(me.role)}>Khu làm việc</ButtonLink>
                 <NotificationBell /></>}
                 <UserMenu />
               </>
@@ -49,6 +49,7 @@ export function PublicLayout() {
         {menu && (
           <nav className="mobile-nav" aria-label="Trang công khai" style={{ background: 'var(--color-primary-hover)', padding: '4px 12px 12px' }}>
             {PUBLIC_NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMenu(false)} style={{ display: 'block', color: '#fff', padding: '10px 8px', textDecoration: 'none' }}>{n.label}</NavLink>)}
+            {me && me.role !== 'viewer' && <NavLink to={homeFor(me.role)} onClick={() => setMenu(false)} style={{ display: 'block', color: '#fff', padding: '10px 8px', textDecoration: 'none', fontWeight: 600 }}>Khu làm việc</NavLink>}
           </nav>
         )}
       </header>

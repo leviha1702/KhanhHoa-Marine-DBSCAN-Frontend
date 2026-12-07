@@ -15,6 +15,7 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/layout.css';
 import './styles/map.css';
+import './styles/responsive.css';
 
 // Mô phỏng tình huống dữ liệu khi dùng bộ giả lập: ?mock=empty | error | slow | off
 const scenario = new URLSearchParams(window.location.search).get('mock');

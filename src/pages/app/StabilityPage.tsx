@@ -40,7 +40,7 @@ function Stability({ regionId, versionId }: { regionId: number; versionId: numbe
         {(d) => {
           const low = d.filter((x) => x.ari != null && x.ari < th);
           return (
-            <div className="grid-2" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', alignItems: 'start' }}>
+            <div className="grid-2 grid-main-side" style={{ alignItems: 'start' }}>
               <figure className="panel" style={{ margin: 0 }}>
                 <figcaption className="panel-title"><h3 style={{ fontSize: 16 }}>ARI theo tháng · {METHOD_LABEL[method]}</h3></figcaption>
                 <Suspense fallback={<Loading />}><div style={{ height: 320 }}><AriChart rows={d} threshold={th} color={METHOD_COLOR[method]} /></div></Suspense>

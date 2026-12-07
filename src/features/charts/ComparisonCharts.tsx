@@ -20,7 +20,7 @@ export default function ComparisonCharts({ data, metric, metricLabel }: { data: 
     datasets: [{ label: `${metricLabel} trung bình`, data: methods.map((m) => data.rows.find((r) => r.method === m)?.[metric] ?? null), backgroundColor: methods.map((m) => METHOD_COLOR[m]) }],
   };
   return (
-    <div className="grid-2" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' }}>
+    <div className="grid-2 grid-main-side">
       <figure className="panel" style={{ margin: 0 }}>
         <figcaption className="panel-title"><h3 style={{ fontSize: 16 }}>{metricLabel} theo tháng</h3></figcaption>
         <div style={{ height: 300 }}><Line data={line as never} options={baseOptions(metricLabel) as never} aria-label={`Biểu đồ đường ${metricLabel} theo tháng`} role="img" /></div>

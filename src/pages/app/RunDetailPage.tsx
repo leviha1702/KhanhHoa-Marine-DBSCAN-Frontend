@@ -61,7 +61,7 @@ export default function RunDetailPage() {
         <Stat label="Thời gian chạy" value={fmtMs(r.runtime_ms)} />
         <Stat label="Tham số" value={<span style={{ fontSize: 14 }}>ε {fmt(r.eps)} · MinPts {r.min_pts}</span>} hint={`Trọng số T/S/không gian: ${r.w_t}/${r.w_s}/${r.w_x}${r.network_id ? ` · mạng #${r.network_id}` : ''}`} />
       </div>
-      <div className="grid-2" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', alignItems: 'start' }}>
+      <div className="grid-2 grid-main-side" style={{ alignItems: 'start' }}>
         <section className="panel" aria-label="Bản đồ cụm" style={{ padding: 0 }}>
           <div className="map-box" style={{ height: 460 }}>
             {!done ? <div className="map-state"><div style={{ padding: 16 }}><p className="text-muted">Bản đồ cụm hiển thị khi lần chạy hoàn thành.</p></div></div>

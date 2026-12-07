@@ -71,7 +71,7 @@ function Networks({ regionId }: { regionId: number }) {
               ))}</tbody>
             </table></div>
             {current && (
-              <div className="grid-2" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', alignItems: 'start' }}>
+              <div className="grid-2 grid-main-side" style={{ alignItems: 'start' }}>
                 <section className="panel" style={{ padding: 0 }} aria-label={`Bản đồ mạng lưới ${current.id}`}>
                   <div className="map-box" style={{ height: 460 }}>
                     {edges.isError ? <ErrorState error={edges.error} /> : grid.data && edges.data ? <GridMap grid={grid.data} colors={colors} edges={edges.data.edges} label={`Mạng lưới ${current.id}`} /> : <Loading label="Đang tải cạnh..." />}

@@ -29,8 +29,8 @@ export function UserMenu() {
   };
   return (
     <div className="dropdown" ref={ref}>
-      <Button variant="ghost" icon="user" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}>
-        <span className="hide-sm">{me.name}</span>
+      <Button variant="ghost" icon="user" aria-label={me.name} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}>
+        <span className="hide-md">{me.name}</span>
       </Button>
       {open && (
         <div className="menu" role="menu" style={{ color: 'var(--color-text)' }}>

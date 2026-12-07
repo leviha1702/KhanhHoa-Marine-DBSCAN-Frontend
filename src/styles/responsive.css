@@ -1,0 +1,102 @@
+/* ===== Thích ứng điện thoại, máy tính bảng (nạp sau cùng) =====
+ * Đo bằng Playwright ở 360, 390, 414, 768, 1024 px. Mỗi khối ghi lỗi nó sửa.
+ */
+
+/* Chữ ẩn cho trình đọc màn hình (.sr-only, position: absolute) trong bảng thoát khỏi vùng cuộn
+ * vì .table-wrap không phải khối chứa, làm cả trang tràn ngang 600-700 px trên điện thoại. */
+.table-wrap { position: relative; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+
+/* 100vh trên điện thoại tính cả phần bị thanh địa chỉ che: thanh thời gian bản đồ bị khuất.
+ * dvh = chiều cao nhìn thấy thật; trình duyệt cũ bỏ qua dòng này và dùng giá trị vh sẵn có. */
+@supports (height: 100dvh) {
+  .map-page { height: calc(100dvh - 56px); }
+  .split { height: calc(100dvh - 56px - 64px); }
+  .public-main, .app-shell { min-height: calc(100dvh - 56px); }
+  .sidebar { height: calc(100dvh - 56px); }
+  .modal { max-height: calc(100dvh - 32px); }
+}
+
+/* Tai thỏ, thanh home (cần viewport-fit=cover ở index.html). */
+.topbar-inner { padding-left: max(var(--space-5), env(safe-area-inset-left)); padding-right: max(var(--space-5), env(safe-area-inset-right)); }
+.toasts { bottom: max(var(--space-4), env(safe-area-inset-bottom)); }
+
+/* Bố cục "nội dung chính + cột phụ" (bản đồ mạng lưới + thống kê...). Trước đây đặt bằng style nội tuyến
+ * nên đè media query: điện thoại vẫn chia 2 cột, nút "Tính trọng số" tràn ra ngoài. */
+.grid-main-side { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+@media (max-width: 991px) { .grid-main-side { grid-template-columns: minmax(0, 1fr); } }
+
+/* Chuỗi dài không có chỗ ngắt (đường dẫn tệp, mã băm) trong thông báo, chữ thường */
+.alert > div, .text-long { overflow-wrap: anywhere; min-width: 0; }
+
+/* Laptop nhỏ, máy tính bảng ngang (≤ 1199 px): thanh đầu trang đủ chỗ cho menu + tên + nút (1024 px tràn 170 px).
+ * Nút Phản hồi, nút tài khoản chỉ còn biểu tượng; tên vẫn đọc được qua aria-label. */
+@media (max-width: 1199px) {
+  .hide-md { display: none !important; }
+  .brand small { display: none; }
+  .brand { min-width: 0; }
+}
+
+/* Máy tính bảng dọc (768-991 px): thanh đầu trang công khai tràn vài px vì tên hệ thống 2 dòng + nút. */
+@media (max-width: 991px) {
+  .brand small { display: none; }
+  .topbar-inner { gap: var(--space-2); }
+  .topbar-actions { min-width: 0; }
+  .topbar .dropdown > .btn { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
+  @supports (height: 100dvh) { .split { height: auto; min-height: calc(100dvh - 56px - 64px); } }
+  /* Menu bên khi đóng: bóng đổ lộ ở mép trái và các liên kết vẫn nhận Tab dù không thấy */
+  .sidebar { transition: transform var(--duration-base), visibility var(--duration-base); }
+  .sidebar:not(.is-open) { visibility: hidden; box-shadow: none; }
+  /* Thanh thời gian xuống 2 dòng (cao ~112 px) ở máy tính bảng dọc: nút zoom đè lên */
+  .map-page .leaflet-bottom.leaflet-right { margin-bottom: 128px; }
+}
+
+@media (max-width: 767px) {
+  .topbar-inner { padding-left: max(var(--space-3), env(safe-area-inset-left)); padding-right: max(var(--space-3), env(safe-area-inset-right)); }
+  .timebar { bottom: max(var(--space-2), env(safe-area-inset-bottom)); }
+  .toasts { left: var(--space-3); right: var(--space-3); width: auto; }
+  /* Hộp thoại chiếm gần trọn màn hình, nút cuối luôn chạm được */
+  .modal { padding: var(--space-4); }
+  /* Chữ nhãn rất nhỏ (10-11 px) khó đọc trên điện thoại */
+  .caption, .sidebar-group h2, .legend-ticks { font-size: 11px; line-height: 14px; }
+  .nav-later { font-size: 12px; }
+  /* Bảng: mỗi ô một dòng, bảng cuộn ngang trong .table-wrap (không ép email, tên thành cột chữ hẹp) */
+  .table th, .table td { padding-left: 10px; padding-right: 10px; }
+  .table td { white-space: nowrap; }
+  /* Nút zoom nằm trên thanh thời gian (cao hơn khi các nút mùa xuống 2 dòng) */
+  .map-page .leaflet-bottom.leaflet-right { margin-bottom: 184px; }
+}
+
+/* Màn hình cảm ứng (điện thoại, máy tính bảng, bất kể kích thước): vùng chạm tối thiểu ~40-44 px.
+ * Không áp cho chuột để giữ bố cục gọn trên máy tính. */
+@media (pointer: coarse) {
+  .btn { min-height: 44px; }
+  .btn-icon { min-width: 44px; }
+  .btn-compact { min-height: 36px; padding: 0 12px; font-size: 14px; }
+  .btn-compact.btn-icon { min-width: 36px; }
+  .topbar .btn { min-height: 40px; }
+  .sidebar a, .menu-item { min-height: 44px; }
+  /* iOS tự phóng to khi chạm ô nhập có chữ < 16 px */
+  .input, .select, .textarea { font-size: 16px; min-height: 44px; }
+  input[type='range'] { min-height: 36px; }
+  .brand, .topnav a { min-height: 40px; display: inline-flex; align-items: center; }
+  .layer-item, .map-panel-handle { min-height: 40px; }
+  .map-panel-handle { width: 36px; }
+  .tab { min-height: 40px; }
+  input[type='checkbox'], input[type='radio'] { width: 22px; height: 22px; }
+  .season-chip { min-height: 36px; padding-left: 12px; padding-right: 12px; }
+  /* CSS của Leaflet nạp sau (theo trang bản đồ) nên cần độ ưu tiên cao hơn .leaflet-touch .leaflet-bar a */
+  .leaflet-container.leaflet-touch .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; font-size: 20px; }
+}
+
+/* Điện thoại: nút trên thanh đầu trang chỉ còn biểu tượng, bớt lề để vừa 320 px */
+@media (max-width: 767px) {
+  .topbar-actions .btn { padding: 0 10px; }
+  .topbar-actions .btn-icon, .menu-toggle { min-width: 40px; }
+}
+@media (max-width: 359px) {
+  .brand img { display: none; }
+  .brand { font-size: 13px; }
+  /* Khách (chưa đăng nhập) ở 320 px: nút Đăng nhập lệch 1 px ra ngoài */
+  .topbar-inner { gap: var(--space-1); }
+  .brand > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
