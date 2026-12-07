@@ -48,6 +48,17 @@ export default function LoginPage() {
         <Alert tone="info"><b>Chưa có tài khoản?</b> Tài khoản Nhà nghiên cứu do quản trị viên cấp. Liên hệ quản trị viên để được tạo tài khoản và nhận mật khẩu tạm.</Alert>
         <p className="text-small text-muted">Người xem không cần đăng nhập: bản đồ và bảng so sánh đã công bố mở công khai. Quên mật khẩu: liên hệ quản trị viên để được cấp mật khẩu tạm.</p>
       </form>
+      {!USE_MOCK && import.meta.env.DEV && (
+        <section className="section-band" style={{ marginTop: 24 }} aria-label="Tài khoản thử môi trường Dev">
+          <p className="caption" style={{ marginBottom: 8 }}>TÀI KHOẢN THỬ (DEV, API THẬT)</p>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }}>
+            {(['admin', 'researcher', 'viewer'] as const).map((r) => (
+              <li key={r}><button type="button" className="btn btn-ghost btn-compact" onClick={() => setEmail(`${r}@khdb.test`)}><span className="mono">{r}@khdb.test</span></button></li>
+            ))}
+          </ul>
+          <p className="text-small text-muted" style={{ marginTop: 8 }}>Mật khẩu: biến <span className="mono">SEED_*_PASSWORD</span> trong <span className="mono">.env</span> của repo Backend. Mật khẩu của chế độ dữ liệu mẫu không dùng được ở đây.</p>
+        </section>
+      )}
       {USE_MOCK && (
         <section className="section-band" style={{ marginTop: 24 }} aria-label="Tài khoản thử">
           <p className="caption" style={{ marginBottom: 8 }}>TÀI KHOẢN THỬ (DỮ LIỆU MẪU)</p>

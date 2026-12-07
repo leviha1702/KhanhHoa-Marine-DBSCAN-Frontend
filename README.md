@@ -2,7 +2,18 @@
 
 Giao diện React của hệ thống phân cụm vùng biển theo nhiệt độ và độ mặn bằng DBSCAN cải tiến (thử nghiệm tại Khánh Hòa). Kiến trúc và lộ trình: repo chính `docs/02-ky-thuat/architecture.md`, `docs/03-san-pham/roadmap.md`.
 
-**Giai đoạn hiện tại:** chạy với **dữ liệu mẫu**, chưa nối backend.
+**Giai đoạn hiện tại:** Đợt 1 đã nối API thật cho F1.1-F1.5, F2.1, F2.3-F2.6, F3.1-F3.4, F6.1, F6.2, F6.6. Chức năng đợt sau báo "Chưa có ở Đợt 1" khi chạy với API thật.
+
+| Chế độ | Bật bằng | Tài khoản |
+|---|---|---|
+| API thật (mặc định trong docker compose của repo INfra) | `VITE_USE_MOCK=false` | Do `DevAccountSeeder` của Backend tạo, xem mục dưới |
+| Dữ liệu mẫu (chạy riêng frontend) | không đặt `VITE_USE_MOCK` | Bảng "Tài khoản thử (dữ liệu mẫu)" |
+
+Biến khác: `VITE_PROXY_TARGET` (đích proxy `/api`, `/sanctum`, mặc định `http://localhost:8080`), `VITE_TILE_URL` (nền bản đồ; `none` để tắt).
+
+## Tài khoản thử (API thật)
+
+`admin@khdb.test`, `researcher@khdb.test`, `viewer@khdb.test`. Mật khẩu là giá trị `SEED_ADMIN_PASSWORD`, `SEED_RESEARCHER_PASSWORD`, `SEED_VIEWER_PASSWORD` trong `.env` của repo Backend (không ghi ở đây). Mật khẩu dữ liệu mẫu bên dưới **không** dùng được với API thật.
 
 ## Chạy
 
@@ -14,7 +25,7 @@ npm run dev        # http://localhost:8888
 npm run build      # kiểm tra kiểu + build vào dist/
 ```
 
-## Tài khoản thử (dữ liệu mẫu)
+## Tài khoản thử (dữ liệu mẫu, chỉ khi không nối backend)
 
 | Vai trò | Email | Mật khẩu |
 |---|---|---|
