@@ -4,7 +4,7 @@ import { Empty, ErrorState, Loading } from '../../components/States';
 import { clusterColor, colorFor, SCALES } from '../../features/map/colors';
 import { GridMap } from '../../features/map/GridMap';
 import { useGrid, useMonths, usePublishedClusters, useRegions, useValues } from '../../features/map/useMapData';
-import type { Grid, Method } from '../../services/types';
+import type { ApiError, Grid, Method } from '../../services/types';
 import { fmt, fmtMonth, fmtPct, MAIN_METHODS, METHOD_LABEL } from '../../utils/format';
 
 type Side = { method: Method; month: string };
@@ -30,7 +30,9 @@ function Pane({ grid, regionId, months, side, onChange, onReady, label }: { grid
       </div>
       <div className="map-box" style={{ flex: 1 }}>
         <GridMap grid={grid} colors={colors} onReady={onReady} label={`${label}: ${METHOD_LABEL[side.method]} ${fmtMonth(side.month)}`} />
-        {clusters.isError && <div className="map-state"><div style={{ padding: 12 }}><Empty title="Chưa công bố" text={`${METHOD_LABEL[side.method]} chưa có bản công bố ${fmtMonth(side.month)}. Đang hiển thị lớp nhiệt độ.`} /></div></div>}
+        {clusters.isError && <div className="map-state"><div style={{ padding: 12 }}>{(clusters.error as ApiError).status === 501
+          ? <Empty title="Chưa có ở Đợt 1" text="So sánh hai bản đồ cụm (F6.7) cần kết quả DBSCAN được công bố, làm ở đợt sau. Đang hiển thị lớp nhiệt độ." />
+          : <Empty title="Chưa công bố" text={`${METHOD_LABEL[side.method]} chưa có bản công bố ${fmtMonth(side.month)}. Đang hiển thị lớp nhiệt độ.`} />}</div></div>}
       </div>
       <div className="split-foot" aria-live="polite">
         {run ? <>

@@ -3,7 +3,8 @@ import { Fragment, lazy, Suspense, useState, type KeyboardEvent } from 'react';
 import { Button } from '../../components/Button';
 import { Loading } from '../../components/States';
 import { Tabs } from '../../components/Tabs';
-import { publicApi } from '../../services/api';
+import { publicApi, type CellDetail } from '../../services/api';
+import { isAvailable } from '../../services/client';
 import type { ClusterResult, Grid, Method, MonthValues } from '../../services/types';
 import { fmt, fmtInt, METHOD_LABEL, MAIN_METHODS } from '../../utils/format';
 import { mean } from '../../utils/math';
@@ -12,15 +13,24 @@ import { clusterColor } from './colors';
 const TsChart = lazy(() => import('../charts/TsChart'));
 
 type Tab = 'cell' | 'cluster' | 'ts';
+/** API chi tiết ô (F6.4) thuộc đợt sau: khi chưa có, dựng chi tiết từ lưới và số đo tháng đã tải. */
+const CELL_API = isAvailable('GET', '/public/regions/0/cells/0');
+const HAS_CLUSTERS = isAvailable('GET', '/public/regions/0/clusters');
 
 /** F6.4 chi tiết ô · F6.5 thông tin cụm · F6.9 biểu đồ T-S. Phím mũi tên chuyển sang ô bên cạnh. */
 export function DetailPanel({ grid, regionId, month, values, clusters, method, selected, onSelect, onClose }: {
   grid: Grid; regionId: number; month: string; values: MonthValues | undefined; clusters: ClusterResult | undefined; method: Method;
   selected: number | null; onSelect: (i: number | null) => void; onClose: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>(selected != null ? 'cell' : 'cluster');
+  const [tab, setTab] = useState<Tab>(selected != null || !HAS_CLUSTERS ? 'cell' : 'cluster');
   const cellId = selected != null ? grid.cells[selected][0] : null;
-  const cell = useQuery({ queryKey: ['public', 'cell', regionId, cellId, month], queryFn: () => publicApi.cell(regionId, cellId!, month), enabled: cellId != null, placeholderData: (p) => p });
+  const remote = useQuery({ queryKey: ['public', 'cell', regionId, cellId, month], queryFn: () => publicApi.cell(regionId, cellId!, month), enabled: CELL_API && cellId != null, placeholderData: (p) => p });
+  const local: CellDetail | undefined = !CELL_API && selected != null && values ? (() => {
+    const [id, row, col, lat, lon] = grid.cells[selected];
+    const u = values.u[selected], v = values.v[selected];
+    return { id, row, col, lat, lon, month, t: values.t[selected], s: values.s[selected], u, v, speed: Math.hypot(u ?? 0, v ?? 0), labels: {} };
+  })() : undefined;
+  const cell = CELL_API ? remote : { data: local, isPending: !local, isError: false, error: null };
   const index = new Map(grid.cells.map((c, i) => [`${c[1]},${c[2]}`, i]));
   const move = (e: KeyboardEvent) => {
     if (selected == null) return;
@@ -55,13 +65,13 @@ export function DetailPanel({ grid, regionId, month, values, clusters, method, s
             <dt>Tốc độ</dt><dd>{fmt(cell.data!.speed, 3)} m/s</dd>
             {MAIN_METHODS.map((m) => {
               const l = cell.data!.labels[m];
-              return <Fragment key={m}><dt>{METHOD_LABEL[m]}</dt><dd>{l == null ? 'chưa công bố' : l < 0 ? 'Nhiễu' : `Cụm ${l + 1}`}</dd></Fragment>;
+              return <Fragment key={m}><dt>{METHOD_LABEL[m]}</dt><dd>{l == null ? (HAS_CLUSTERS ? 'chưa công bố' : 'đợt sau') : l < 0 ? 'Nhiễu' : `Cụm ${l + 1}`}</dd></Fragment>;
             })}
           </dl>
           <p className="text-small text-muted" style={{ marginTop: 8 }}>Dùng phím mũi tên để chuyển sang ô bên cạnh.</p>
         </>
       ))}
-      {tab === 'cluster' && (!clusters ? <p className="text-small text-muted">Chưa có kết quả phân cụm được công bố cho {METHOD_LABEL[method]} ở tháng này.</p> : (
+      {tab === 'cluster' && (!clusters ? <p className="text-small text-muted">{HAS_CLUSTERS ? `Chưa có kết quả phân cụm được công bố cho ${METHOD_LABEL[method]} ở tháng này.` : 'Thông tin cụm (F6.5) có ở đợt sau, khi có kết quả DBSCAN được công bố.'}</p> : (
         <div className="stack">
           <p className="text-small text-muted">{METHOD_LABEL[method]} · {clusters.clusters.length} cụm · nhiễu {fmt((clusters.run.noise_ratio ?? 0) * 100, 1)}%</p>
           {clusters.clusters.map((c) => {

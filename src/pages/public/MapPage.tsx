@@ -9,11 +9,14 @@ import { GridMap } from '../../features/map/GridMap';
 import { ClusterLegend, ScaleLegend } from '../../features/map/Legend';
 import { TimeBar } from '../../features/map/TimeBar';
 import { useGrid, useMonths, usePublishedClusters, useRegions, useValues } from '../../features/map/useMapData';
+import { isAvailable } from '../../services/client';
 import type { Method } from '../../services/types';
 import { fmt, fmtMonth, MAIN_METHODS, METHOD_LABEL } from '../../utils/format';
 import { inSeason, type Season } from '../../utils/seasons';
 
 type Layer = Variable | 'clusters';
+/** Lớp cụm cần bản công bố (F4.8, F6.3): đợt sau. Ở API thật Đợt 1 chỉ có nhiệt độ, độ mặn (F6.2). */
+const HAS_CLUSTERS = isAvailable('GET', '/public/regions/0/clusters');
 const LAYERS: { id: Layer; label: string }[] = [
   { id: 't', label: 'Nhiệt độ' },
   { id: 's', label: 'Độ mặn' },
@@ -27,7 +30,8 @@ export default function MapPage() {
   const regionId = Number(sp.get('region')) || regions.data?.[0]?.id || null;
   const grid = useGrid(regionId);
   const months = useMonths(regionId);
-  const layer = (sp.get('layer') as Layer) || 'clusters';
+  const wanted = (sp.get('layer') as Layer) || (HAS_CLUSTERS ? 'clusters' : 't');
+  const layer: Layer = wanted === 'clusters' && !HAS_CLUSTERS ? 't' : wanted;
   const method = (sp.get('method') as Method) || 'network';
   const [season, setSeason] = useState<Season>('all');
   const [playing, setPlaying] = useState(false);
@@ -42,7 +46,7 @@ export default function MapPage() {
   const month = sp.get('month') && monthList.includes(sp.get('month')!) ? sp.get('month')! : (monthList.includes(defaultMonth ?? '') ? defaultMonth : monthList[monthList.length - 1]) ?? null;
 
   const values = useValues(regionId, month);
-  const clusters = usePublishedClusters(regionId, month, method, true);
+  const clusters = usePublishedClusters(regionId, month, method, HAS_CLUSTERS);
   const set = (k: string, v: string) => setSp((p) => { const n = new URLSearchParams(p); n.set(k, v); return n; }, { replace: true });
   useEffect(() => { document.title = 'Bản đồ - Phân cụm vùng biển'; }, []);
 
@@ -55,7 +59,8 @@ export default function MapPage() {
 
   if (regions.isPending) return <div className="map-page"><div className="map-state"><div><Loading label="Đang tải danh sách vùng..." /></div></div></div>;
   if (regions.isError) return <div className="map-page"><div className="map-state"><div><ErrorState error={regions.error} onRetry={() => regions.refetch()} /></div></div></div>;
-  if (!regions.data.length) return <div className="map-page"><div className="map-state"><div><Empty title="Chưa có vùng nào được công bố" text="Khi quản trị viên công bố kết quả phân cụm, bản đồ sẽ hiển thị tại đây." /></div></div></div>;
+  if (!regions.data.length) return <div className="map-page"><div className="map-state"><div>{HAS_CLUSTERS ? <Empty title="Chưa có vùng nào được công bố" text="Khi quản trị viên công bố kết quả phân cụm, bản đồ sẽ hiển thị tại đây." />
+        : <Empty title="Chưa có vùng nào có dữ liệu" text="Khi quản trị viên nhập dữ liệu và kích hoạt một phiên bản, bản đồ nhiệt độ, độ mặn sẽ hiển thị tại đây." />}</div></div></div>;
 
   const title = layer === 'clusters' ? `Cụm · ${METHOD_LABEL[method]}` : `${VAR_LABEL[layer]} (${VAR_UNIT[layer]})`;
   const region = regions.data.find((r) => r.id === regionId);
@@ -95,14 +100,14 @@ export default function MapPage() {
 
       <section className={`map-panel${panelOpen ? '' : ' is-collapsed'}`} aria-label="Điều khiển bản đồ" aria-hidden={!panelOpen} inert={!panelOpen}>
         <SelectField label="Vùng biển" value={regionId ?? ''} onChange={(e) => { set('region', e.target.value); setSelected(null); }}
-          hint={regions.data.length === 1 ? 'Hiện có 1 vùng đã công bố kết quả.' : undefined}>
+          hint={regions.data.length === 1 ? (HAS_CLUSTERS ? 'Hiện có 1 vùng đã công bố kết quả.' : 'Hiện có 1 vùng có dữ liệu.') : undefined}>
           {regions.data.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </SelectField>
         <fieldset className="fieldset" style={{ marginTop: 8 }}>
           <legend>Lớp hiển thị</legend>
           <div className="layer-list">
             {LAYERS.map((l) => (
-              <button key={l.id} type="button" className="layer-item" aria-pressed={layer === l.id} onClick={() => set('layer', l.id)}>{l.label}<span className="dot" /></button>
+              <button key={l.id} type="button" className="layer-item" aria-pressed={layer === l.id} disabled={l.id === 'clusters' && !HAS_CLUSTERS} title={l.id === 'clusters' && !HAS_CLUSTERS ? 'Kết quả phân cụm được công bố ở đợt sau' : undefined} onClick={() => set('layer', l.id)}>{l.label}{l.id === 'clusters' && !HAS_CLUSTERS && <span className="nav-later">Đợt sau</span>}<span className="dot" /></button>
             ))}
             <button type="button" className="layer-item" aria-pressed={currents} onClick={() => setCurrents((c) => !c)}>Vector dòng chảy<span className="dot" /></button>
           </div>

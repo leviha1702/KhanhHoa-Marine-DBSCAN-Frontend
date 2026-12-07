@@ -2,6 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef } from 'react';
 import { MapContainer, TileLayer, useMap, ZoomControl } from 'react-leaflet';
+import { TILE_ATTRIBUTION, TILE_URL } from './tiles';
 import type { Grid, MonthValues } from '../../services/types';
 
 export interface GridMapProps {
@@ -113,7 +114,7 @@ export function GridMap({ grid, colors, selected, onSelect, tooltip, currents, e
   return (
     <MapContainer center={center} zoom={8} zoomControl={false} preferCanvas attributionControl aria-label={label} style={{ height: '100%', width: '100%' }}>
       <ZoomControl position="bottomright" zoomInTitle="Phóng to" zoomOutTitle="Thu nhỏ" />
-      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · E.U. Copernicus Marine Service' />
+      {TILE_URL && <TileLayer url={TILE_URL} attribution={`${TILE_ATTRIBUTION} · E.U. Copernicus Marine Service`} />}
       <CellsLayer grid={grid} colors={colors} selected={selected} onSelect={onSelect} tooltip={tooltip} />
       {edges && <EdgesLayer grid={grid} edges={edges} />}
       {currents && <CurrentsLayer grid={grid} currents={currents} />}

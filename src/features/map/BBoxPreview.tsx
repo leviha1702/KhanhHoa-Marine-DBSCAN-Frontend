@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
+import { TILE_ATTRIBUTION, TILE_URL } from './tiles';
 
 /** F2.1 vẽ khung vùng lên bản đồ để quản trị viên xác nhận trước khi lưu. */
 export default function BBoxPreview({ latMin, latMax, lonMin, lonMax }: { latMin: number; latMax: number; lonMin: number; lonMax: number }) {
@@ -9,7 +10,7 @@ export default function BBoxPreview({ latMin, latMax, lonMin, lonMax }: { latMin
   const rect = useRef<L.Rectangle | null>(null);
   useEffect(() => {
     map.current = L.map(el.current!, { zoomControl: true, attributionControl: true }).setView([12, 109.5], 6);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map.current);
+    if (TILE_URL) L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION }).addTo(map.current);
     return () => { map.current?.remove(); };
   }, []);
   useEffect(() => {
