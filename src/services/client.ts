@@ -3,8 +3,10 @@ import type { ApiError } from './types';
 
 /**
  * Điểm chuyển duy nhất giữa dữ liệu mẫu và API thật.
- * VITE_USE_MOCK=true (mặc định ở giai đoạn này): gọi bộ giả lập trong src/services/mock.
- * VITE_USE_MOCK=false: gọi API Laravel qua axios (cookie Sanctum, cùng origin).
+ * VITE_USE_MOCK=true (mặc định khi chạy riêng frontend): gọi bộ giả lập trong src/services/mock.
+ * VITE_USE_MOCK=false: gọi API Laravel qua axios (cookie Sanctum, cùng origin qua proxy Vite).
+ * Ở chế độ API thật, chỉ các API đã có ở backend (STAGE_APIS) được gọi; phần còn lại trả lỗi 501
+ * "thuộc đợt sau" ngay ở trình duyệt để giao diện ghi rõ chức năng chưa hoàn thành.
  */
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
@@ -13,6 +15,27 @@ const http = axios.create({ baseURL: BASE, withCredentials: true, withXSRFToken:
 
 export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
+/** API backend đã có ở Đợt 1 (F1.1-F1.5, F2.1, F2.3-F2.6, F3.1-F3.4, F6.1-F6.2). */
+const STAGE_APIS: [Method, RegExp][] = [
+  ['POST', /^\/auth\/(login|logout|change-password)$/],
+  ['GET', /^\/auth\/(me|session)$/],
+  ['GET', /^\/users$/], ['POST', /^\/users$/], ['GET', /^\/users\/\d+$/], ['PATCH', /^\/users\/\d+$/],
+  ['GET', /^\/regions$/], ['POST', /^\/regions$/], ['GET', /^\/regions\/\d+$/], ['PATCH', /^\/regions\/\d+$/],
+  ['GET', /^\/regions\/\d+\/dataset-versions$/], ['POST', /^\/regions\/\d+\/dataset-versions(\/preview)?$/],
+  ['GET', /^\/dataset-versions\/\d+(\/stats|\/observations)?$/], ['PATCH', /^\/dataset-versions\/\d+$/], ['DELETE', /^\/dataset-versions\/\d+$/],
+  ['GET', /^\/regions\/\d+\/networks$/], ['POST', /^\/regions\/\d+\/networks$/], ['GET', /^\/networks\/\d+(\/edges)?$/],
+  ['GET', /^\/public\/regions$/], ['GET', /^\/public\/regions\/\d+\/(grid|months|values)$/],
+];
+
+/** API này đã có ở backend chưa (luôn có ở chế độ dữ liệu mẫu). */
+export function isAvailable(method: Method, path: string): boolean {
+  if (USE_MOCK) return true;
+  const p = path.split('?')[0];
+  return STAGE_APIS.some(([m, re]) => m === method && re.test(p));
+}
+
+export const LATER_MESSAGE = 'Chức năng này thuộc đợt phát triển sau, chưa có API thật ở Đợt 1.';
+
 export function apiError(status: number, message: string, errors?: Record<string, string[]>): ApiError {
   const e = new Error(message) as ApiError;
   e.status = status;
@@ -20,14 +43,26 @@ export function apiError(status: number, message: string, errors?: Record<string
   return e;
 }
 
+const hasXsrf = () => document.cookie.split('; ').some((c) => c.startsWith('XSRF-TOKEN='));
+const csrf = () => axios.get('/sanctum/csrf-cookie', { withCredentials: true });
+
 export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   if (USE_MOCK) {
     const { mockRequest } = await import('./mock/router');
     return mockRequest<T>(method, path, body);
   }
+  if (!isAvailable(method, path)) throw apiError(501, LATER_MESSAGE);
+  const send = () => http.request<T>({ method, url: path, data: body });
   try {
-    const res = await http.request<T>({ method, url: path, data: body });
-    return res.data;
+    if (method !== 'GET' && !hasXsrf()) await csrf();
+    try {
+      return (await send()).data;
+    } catch (err) {
+      // 419: phiên CSRF hết hạn (ví dụ sau khi đăng xuất). Lấy cookie mới rồi gửi lại một lần.
+      if ((err as AxiosError).response?.status !== 419) throw err;
+      await csrf();
+      return (await send()).data;
+    }
   } catch (err) {
     const ax = err as AxiosError<{ message?: string; errors?: Record<string, string[]> }>;
     throw apiError(ax.response?.status ?? 0, ax.response?.data?.message ?? 'Không kết nối được máy chủ.', ax.response?.data?.errors);

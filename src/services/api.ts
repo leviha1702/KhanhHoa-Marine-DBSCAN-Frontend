@@ -1,8 +1,8 @@
-// Hàm gọi API theo docs/02-ky-thuat/architecture.md §10. Đổi sang API thật: đặt VITE_USE_MOCK=false.
+// Hàm gọi API theo docs/02-ky-thuat/architecture.md §10. Đổi sang API thật: đặt VITE_USE_MOCK=false (xem client.ts).
 import { api } from './client';
 import type {
   AuditLog, ClusterResult, ClusteringRun, Comparison, ConfigTemplate, DatasetVersion, DataStats, Feedback, Grid,
-  GridNetwork, Me, Method, MonthValues, Notification, Page, Region, Report, RunBatch, User,
+  GridNetwork, ImportPreview, Me, Method, MonthValues, NetworkEdges, Notification, Page, Region, Report, RunBatch, User,
 } from './types';
 
 const qs = (o: Record<string, string | number | boolean | undefined | null>) => {
@@ -13,14 +13,18 @@ const qs = (o: Record<string, string | number | boolean | undefined | null>) => 
 };
 
 export interface CellDetail { id: number; row: number; col: number; lat: number; lon: number; month: string; t: number; s: number; u: number; v: number; speed: number; labels: Partial<Record<Method, number | null>> }
-export interface Observation { cell_id: number; row: number; col: number; lat: number; lon: number; t: number; s: number; u: number; v: number }
+export interface Observation { cell_id: number; row: number; col: number; lat: number; lon: number; t: number; s: number; u: number | null; v: number | null }
 export interface RunInput { dataset_version_id: number; method: Method; month: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; network_id?: number | null }
 
 export const authApi = {
   login: (email: string, password: string) => api.post<Me>('/auth/login', { email, password }),
   logout: () => api.post<{ ok: true }>('/auth/logout'),
   me: () => api.get<Me>('/auth/me'),
-  changePassword: (current_password: string, password: string) => api.post<{ ok: true }>('/auth/change-password', { current_password, password }),
+  /** Công khai, luôn 200: dùng khi khởi động để khách không sinh lỗi 401 trên Console. */
+  session: () => api.get<{ authenticated: boolean; user: Me | null }>('/auth/session'),
+  /** relogin=true: máy chủ đã đăng xuất mọi phiên, phải đăng nhập lại bằng mật khẩu mới. */
+  changePassword: (current_password: string, password: string, password_confirmation: string) =>
+    api.post<{ ok: true; relogin?: boolean }>('/auth/change-password', { current_password, password, password_confirmation }),
 };
 
 export const publicApi = {
@@ -39,16 +43,19 @@ export const dataApi = {
   createRegion: (b: Partial<Region>) => api.post<Region>('/regions', b),
   updateRegion: (id: number, b: Partial<Region>) => api.patch<Region>(`/regions/${id}`, b),
   versions: (regionId: number) => api.get<DatasetVersion[]>(`/regions/${regionId}/dataset-versions`),
-  upload: (regionId: number, b: { file_name: string; size: number; code?: string }) => api.post<DatasetVersion>(`/regions/${regionId}/dataset-versions`, b),
+  /** Bước 1 của F2.3: tải tệp lên MinIO, kiểm cột và từng dòng, trả 20 dòng đầu + thống kê bỏ qua. */
+  preview: (regionId: number, file: File) => { const f = new FormData(); f.append('file', file); return api.post<ImportPreview>(`/regions/${regionId}/dataset-versions/preview`, f); },
+  /** Bước 2: xác nhận nhập (job hàng đợi, 202). on_duplicate: skip giữ số đo cũ, overwrite ghi đè. */
+  importVersion: (regionId: number, b: { upload_id: string; code?: string; on_duplicate: 'skip' | 'overwrite' }) => api.post<DatasetVersion>(`/regions/${regionId}/dataset-versions`, b),
   download: (regionId: number, b: { month_from: string; month_to: string }) => api.post<DatasetVersion>(`/regions/${regionId}/downloads`, b),
   activateVersion: (id: number) => api.patch<DatasetVersion>(`/dataset-versions/${id}`, { is_active: true }),
-  deleteVersion: (id: number) => api.del<{ ok: true }>(`/dataset-versions/${id}`),
+  deleteVersion: (id: number) => api.del<{ ok: true; deleted_observations?: number }>(`/dataset-versions/${id}`),
   stats: (versionId: number, month: string) => api.get<DataStats>(`/dataset-versions/${versionId}/stats${qs({ month })}`),
   observations: (versionId: number, month: string, page: number, per_page = 20) => api.get<Page<Observation>>(`/dataset-versions/${versionId}/observations${qs({ month, page, per_page })}`),
   kDistance: (versionId: number, month: string, k: number) => api.get<{ distances: number[]; suggested_eps: number; suggested_min_pts: number }>(`/dataset-versions/${versionId}/k-distance${qs({ month, k })}`),
   networks: (regionId: number) => api.get<GridNetwork[]>(`/regions/${regionId}/networks`),
   buildNetwork: (regionId: number, b: { connectivity: 4 | 8; h: number }) => api.post<GridNetwork>(`/regions/${regionId}/networks`, b),
-  edges: (networkId: number) => api.get<{ network: GridNetwork; edges: [number, number][]; degree_avg: number }>(`/networks/${networkId}/edges`),
+  edges: (networkId: number, w?: { month: string; alpha: number; beta: number; gamma: number }) => api.get<NetworkEdges>(`/networks/${networkId}/edges${qs({ ...w })}`),
 };
 
 export const runApi = {

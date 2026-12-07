@@ -125,6 +125,7 @@ on('GET', '/auth/me', RA, ({ me }) => { const { password: _p, ...rest } = me!; r
 on('POST', '/auth/change-password', RA, ({ db, me, body }) => {
   if (body.current_password !== me!.password) throw apiError(422, 'Mật khẩu hiện tại không đúng.', { current_password: ['Mật khẩu hiện tại không đúng.'] });
   if (String(body.password ?? '').length < 8) throw apiError(422, 'Mật khẩu mới phải có ít nhất 8 ký tự.', { password: ['Ít nhất 8 ký tự.'] });
+  if (body.password_confirmation !== undefined && body.password_confirmation !== body.password) throw apiError(422, 'Mật khẩu nhập lại không khớp.', { password: ['Mật khẩu nhập lại không khớp.'] });
   me!.password = body.password; me!.must_change_password = false;
   audit(db, me!.id, 'auth.change_password', 'user', me!.id);
   save();
@@ -208,11 +209,26 @@ on('PATCH', '/regions/:id', A, ({ db, p, body, me }) => {
   return r;
 });
 on('GET', '/regions/:id/dataset-versions', RA, ({ db, p }) => db.datasetVersions.filter((d) => d.region_id === Number(p[0])));
+const mockUploads = new Map<string, { file_name: string; size: number }>();
+on('POST', '/regions/:id/dataset-versions/preview', A, ({ db, p, body }) => {
+  find(db.regions, p[0], 'vùng');
+  const file = (body as unknown as FormData).get?.('file') as File | null;
+  if (!file || !file.name.toLowerCase().endsWith('.csv')) throw apiError(422, 'Chỉ nhận tệp CSV.', { file: ['Chỉ nhận tệp .csv'] });
+  if (file.size > 50 * 1024 * 1024) throw apiError(422, 'Tệp vượt quá 50 MB.', { file: ['Tối đa 50 MB.'] });
+  const upload_id = `${file.size.toString(16)}${file.name.length}`.padEnd(64, '0');
+  mockUploads.set(upload_id, { file_name: file.name, size: file.size });
+  return {
+    upload_id, file_name: file.name, size: file.size, header: ['time', 'row', 'col', 'latitude', 'longitude', 'thetao', 'so', 'uo', 'vo'],
+    total_rows: 64560, valid_rows: 64560, skipped_rows: 0, skipped_by_reason: {}, errors: [], warnings: [], months: 60, cells: 1076,
+    period_from: '2020-01', period_to: '2024-12', existing_version: null,
+    rows: Array.from({ length: 20 }, (_, i) => ({ line: i + 2, status: 'ok' })),
+  };
+});
 on('POST', '/regions/:id/dataset-versions', A, ({ db, p, body, me }) => {
   const r = find(db.regions, p[0], 'vùng');
-  if (!String(body.file_name ?? '').toLowerCase().endsWith('.csv')) throw apiError(422, 'Chỉ nhận tệp CSV.', { file: ['Chỉ nhận tệp .csv'] });
-  if (Number(body.size) > 50 * 1024 * 1024) throw apiError(422, 'Tệp vượt quá 50 MB.', { file: ['Tối đa 50 MB.'] });
-  const d = { id: nextId(db, 'datasetVersions'), region_id: r.id, code: body.code || `CSV-${new Date().toISOString().slice(0, 10)}`, period_from: '2020-01', period_to: '2024-12', file_path: `raw/${body.file_name}`, is_active: false, status: 'importing' as const, row_count: 0, created_at: now() };
+  const up = mockUploads.get(String(body.upload_id));
+  if (!up) throw apiError(422, 'Phiên tải lên đã hết hạn hoặc tệp không có dòng hợp lệ. Tải tệp lên lại.', { upload_id: ['Không hợp lệ.'] });
+  const d = { id: nextId(db, 'datasetVersions'), region_id: r.id, code: body.code || `CSV-${new Date().toISOString().slice(0, 10)}`, period_from: '2020-01', period_to: '2024-12', file_path: `raw/${r.id}/${body.upload_id}.csv`, is_active: false, status: 'importing' as const, row_count: 0, created_at: now() };
   db.datasetVersions.unshift(d); audit(db, me!.id, 'dataset.import', 'dataset_version', d.id); save();
   setTimeout(async () => { const x = (await getDb()).datasetVersions.find((v) => v.id === d.id); if (x) { x.status = 'ready'; x.row_count = 64560; r.has_data = true; save(); } }, 4000);
   return d;

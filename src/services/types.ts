@@ -1,7 +1,8 @@
 // Kiểu dữ liệu theo ERD (docs/03-san-pham/nghiep-vu-phan-cum-bien-khanh-hoa.md mục 11)
 // và API (docs/02-ky-thuat/architecture.md §10).
 
-export type Role = 'researcher' | 'admin';
+/** viewer: Người xem có tài khoản, chỉ xem trang công khai (không có quyền nội bộ). */
+export type Role = 'viewer' | 'researcher' | 'admin';
 export type Method = 'baseline' | 'spatial' | 'network' | 'network_adaptive';
 export type RunStatus = 'queued' | 'running' | 'done' | 'failed';
 export type BatchStatus = 'queued' | 'running' | 'done' | 'cancelled' | 'failed';
@@ -13,6 +14,7 @@ export interface User {
   role: Role;
   is_active: boolean;
   locked_until: string | null;
+  must_change_password?: boolean;
   created_at: string;
 }
 export interface Me extends User { must_change_password: boolean }
@@ -24,6 +26,7 @@ export interface Region {
   created_at: string;
   has_data: boolean;
   has_published: boolean;
+  versions_count?: number;
 }
 
 export interface DatasetVersion {
@@ -36,7 +39,42 @@ export interface DatasetVersion {
   is_active: boolean;
   status: 'importing' | 'ready' | 'failed';
   row_count: number;
+  import?: ImportReport | null;
   created_at: string;
+}
+
+/** Báo cáo nhập CSV (F2.3, F2.4): tóm tắt kiểm tra + số dòng ghi mới/cập nhật/giữ nguyên. */
+export interface ImportReport {
+  status?: string;
+  mode?: 'skip' | 'overwrite';
+  total_rows?: number;
+  valid_rows?: number;
+  skipped_rows?: number;
+  skipped_by_reason?: Partial<Record<'format' | 'nan' | 'outside' | 'duplicate', number>>;
+  warnings?: string[];
+  cells?: number;
+  months?: number;
+  processed_rows?: number;
+  inserted_rows?: number;
+  updated_rows?: number;
+  unchanged_rows?: number;
+  observations_total?: number;
+  cells_in_region?: number;
+  duration_ms?: number;
+  message?: string;
+}
+
+/** Kết quả kiểm tra tệp trước khi nhập (POST /regions/{id}/dataset-versions/preview). */
+export interface ImportPreview extends ImportReport {
+  upload_id: string;
+  file_name: string;
+  size: number;
+  header: string[];
+  rows: { line: number; status: string; [k: string]: unknown }[];
+  errors: { line: number; reason: string }[];
+  period_from: string | null;
+  period_to: string | null;
+  existing_version: { id: number; code: string; row_count: number } | null;
 }
 
 /** [id, row, col, lat, lon] */
@@ -59,7 +97,21 @@ export interface GridNetwork {
   node_count: number;
   edge_count: number;
   status: 'building' | 'ready' | 'failed';
+  degree_avg?: number | null;
+  isolated_count?: number | null;
+  dataset_version_id?: number | null;
+  message?: string | null;
   created_at: string;
+}
+
+export interface NetworkEdges {
+  network: GridNetwork;
+  edges: [number, number][];
+  distances?: number[];
+  degree_avg: number;
+  isolated_count?: number | null;
+  weights?: number[];
+  weight_params?: { month: string; alpha: number; beta: number; gamma: number };
 }
 
 export interface ClusteringRun {
@@ -177,6 +229,9 @@ export interface DataStats {
   valid_cells: number;
   t: { min: number; max: number; mean: number; std: number };
   s: { min: number; max: number; mean: number; std: number };
+  u?: { min: number; max: number; mean: number; std: number };
+  v?: { min: number; max: number; mean: number; std: number };
+  months?: string[];
 }
 
 export interface Report {

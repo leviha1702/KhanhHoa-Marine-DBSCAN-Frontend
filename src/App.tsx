@@ -7,7 +7,7 @@ import type { ApiError } from './services/types';
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: (n, e) => n < 1 && ![401, 403, 404, 409, 422].includes((e as ApiError).status), refetchOnWindowFocus: false, staleTime: 15_000 },
+    queries: { retry: (n, e) => n < 1 && ![401, 403, 404, 409, 422, 501].includes((e as ApiError).status), refetchOnWindowFocus: false, staleTime: 15_000 },
   },
 });
 
