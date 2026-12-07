@@ -37,7 +37,7 @@ function CellsLayer({ grid, colors, selected, onSelect, tooltip }: Pick<GridMapP
       return r;
     });
     const lats = grid.cells.map((c) => c[3]), lons = grid.cells.map((c) => c[4]);
-    map.fitBounds([[Math.min(...lats) - h, Math.min(...lons) - h], [Math.max(...lats) + h, Math.max(...lons) + h]], { padding: [24, 24] });
+    map.fitBounds([[Math.min(...lats) - h, Math.min(...lons) - h], [Math.max(...lats) + h, Math.max(...lons) + h]], { padding: [24, 24], animate: false });
     return () => { group.remove(); rects.current = []; };
   }, [grid, map]);
 
