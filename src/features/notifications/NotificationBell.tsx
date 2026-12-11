@@ -6,7 +6,7 @@ import { Loading } from '../../components/States';
 import { notificationApi } from '../../services/api';
 import { isAvailable } from '../../services/client';
 
-/** F6/F4 thông báo thuộc đợt sau: ở API thật Đợt 1 ẩn chuông. */
+/** F1.10 chuông thông báo (Đ6). Ẩn khi API thông báo chưa có. */
 const AVAILABLE = isAvailable('GET', '/notifications/unread-count');
 import { fmtDateTime } from '../../utils/format';
 

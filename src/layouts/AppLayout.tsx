@@ -15,7 +15,7 @@ import { UserMenu } from './UserMenu';
 const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string; icon: string; code: string; ready?: true }[] }[] = [
   { title: 'Nghiên cứu', roles: ['researcher'], items: [
     { to: '/app/chay', label: 'Cấu hình và chạy', icon: 'run', code: 'S05', ready: true },
-    { to: '/app/lo', label: 'Chạy hàng loạt', icon: 'batch', code: 'S06' },
+    { to: '/app/lo', label: 'Chạy hàng loạt', icon: 'batch', code: 'S06', ready: true },
     { to: '/app/lan-chay', label: 'Lịch sử lần chạy', icon: 'log', code: 'S07', ready: true },
     { to: '/app/mau-cau-hinh', label: 'Mẫu cấu hình', icon: 'template', code: 'S10' },
   ] },

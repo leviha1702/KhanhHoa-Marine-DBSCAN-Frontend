@@ -169,6 +169,9 @@ export interface RunBatch {
   month_from: string;
   month_to: string;
   created_at: string;
+  region_id?: number | null;
+  network_id?: number | null;
+  params?: { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number } | null;
 }
 
 export interface ConfigTemplate {

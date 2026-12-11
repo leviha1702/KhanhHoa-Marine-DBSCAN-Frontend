@@ -9,7 +9,7 @@ import { Alert, Empty, QueryState, SkeletonRows } from '../../components/States'
 import { useToast } from '../../components/Toast';
 import { useMonths } from '../../features/map/useMapData';
 import { RegionGate } from '../../features/region/RegionGate';
-import { batchApi } from '../../services/api';
+import { batchApi, dataApi } from '../../services/api';
 import type { ApiError, Method } from '../../services/types';
 import { BATCH_STATUS, fmtDateTime, fmtMonth, MAIN_METHODS, METHOD_LABEL } from '../../utils/format';
 
@@ -29,13 +29,19 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
   const [eps, setEps] = useState(0.3);
   const [minPts, setMinPts] = useState(6);
   const [wx, setWx] = useState(0.5);
+  const [wxNet, setWxNet] = useState(0);
+  const [networkId, setNetworkId] = useState<number | null>(null);
+  const networks = useQuery({ queryKey: ['networks', regionId], queryFn: () => dataApi.networks(regionId) });
+  const readyNets = (networks.data ?? []).filter((x) => x.status === 'ready');
+  const usesNet = methods.some((m) => m.startsWith('network'));
+  const netId = networkId ?? readyNets[0]?.id ?? null;
   const [cancelId, setCancelId] = useState<number | null>(null);
   const list = useQuery({
     queryKey: ['batches', page], queryFn: () => batchApi.list(page),
     refetchInterval: (q) => (q.state.data?.data.some((b) => b.status === 'running' || b.status === 'queued') ? 1000 : false),
   });
   const create = useMutation({
-    mutationFn: () => batchApi.create({ dataset_version_id: versionId, methods, month_from: from, month_to: to, eps, min_pts: minPts, w_t: 1, w_s: 1, w_x: wx }),
+    mutationFn: () => batchApi.create({ dataset_version_id: versionId, methods, month_from: from, month_to: to, eps, min_pts: minPts, w_t: 1, w_s: 1, w_x: wx, w_x_network: wxNet, network_id: usesNet ? netId : null }),
     onSuccess: (b) => { qc.invalidateQueries({ queryKey: ['batches'] }); toast({ tone: 'info', title: `Đã tạo lô #${b.id}: ${b.total_runs} lần chạy`, text: 'Lô chạy trên hàng đợi riêng; bạn sẽ nhận thông báo khi xong.' }); },
   });
   const cancel = useMutation({
@@ -65,9 +71,15 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
           <TextField label="ε" type="number" step="0.01" min="0" value={eps} onChange={(e) => setEps(Number(e.target.value))} />
           <TextField label="MinPts" type="number" min="2" value={minPts} onChange={(e) => setMinPts(Number(e.target.value))} />
         </div>
-        <div className="grid-4"><TextField label="Trọng số không gian" type="number" step="0.1" min="0" value={wx} onChange={(e) => setWx(Number(e.target.value))} hint="Chỉ dùng cho DBSCAN có không gian" /></div>
+        <div className="grid-4">
+          <TextField label="Trọng số không gian" type="number" step="0.1" min="0" value={wx} onChange={(e) => setWx(Number(e.target.value))} hint="Chỉ dùng cho DBSCAN có không gian" />
+          {usesNet && <TextField label="Trọng số khoảng cách (DBSCAN cải tiến)" type="number" step="0.1" min="0" value={wxNet} onChange={(e) => setWxNet(Number(e.target.value))} error={err?.errors?.w_x_network} hint="0 = chỉ theo nhiệt độ, độ mặn trên mạng lưới" />}
+          {usesNet && (readyNets.length
+            ? <SelectField label="Mạng lưới" value={netId ?? ''} onChange={(e) => setNetworkId(Number(e.target.value))} error={err?.errors?.network_id}>{readyNets.map((x) => <option key={x.id} value={x.id}>Mạng #{x.id}: h = {x.h}, {x.connectivity} hướng</option>)}</SelectField>
+            : <Alert tone="warning">Vùng chưa có mạng lưới sẵn sàng (F3) nên chưa chạy được DBSCAN cải tiến.</Alert>)}
+        </div>
         {err && !err.errors && <Alert tone={err.status === 409 ? 'warning' : 'danger'}>{err.message}</Alert>}
-        <div className="row"><Button type="submit" icon="batch" loading={create.isPending} disabled={!n || from > to}>Tạo lô {n ? `(${n} lần chạy)` : ''}</Button></div>
+        <div className="row"><Button type="submit" icon="batch" loading={create.isPending} disabled={!n || from > to || (usesNet && !readyNets.length)}>Tạo lô {n ? `(${n} lần chạy)` : ''}</Button></div>
       </form>
 
       <h3 style={{ margin: '24px 0 12px' }}>Các lô của bạn</h3>

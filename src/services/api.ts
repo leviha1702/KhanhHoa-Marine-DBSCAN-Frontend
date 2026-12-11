@@ -74,7 +74,8 @@ export const runApi = {
 export const batchApi = {
   list: (page = 1) => api.get<Page<RunBatch>>(`/batches${qs({ page })}`),
   get: (id: number) => api.get<RunBatch>(`/batches/${id}`),
-  create: (b: { dataset_version_id: number; methods: Method[]; month_from: string; month_to: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number }) => api.post<RunBatch>('/batches', b),
+  /** w_x: trọng số tọa độ cho DBSCAN có không gian; w_x_network: trọng số khoảng cách cho DBSCAN cải tiến (mặc định 0). */
+  create: (b: { dataset_version_id: number; methods: Method[]; month_from: string; month_to: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number; network_id?: number | null }) => api.post<RunBatch>('/batches', b),
   cancel: (id: number) => api.post<RunBatch>(`/batches/${id}/cancel`),
 };
 
