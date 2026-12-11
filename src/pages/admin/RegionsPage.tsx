@@ -123,6 +123,8 @@ function Versions({ region }: { region: Region }) {
   const [over, setOver] = useState(false);
   const [code, setCode] = useState('');
   const [del, setDel] = useState<DatasetVersion | null>(null);
+  // F2.6: phiên bản có lần chạy phụ thuộc → máy chủ trả 409 kèm dependent_runs, hỏi xác nhận lần hai.
+  const [depends, setDepends] = useState<{ v: DatasetVersion; message: string } | null>(null);
   const [dl, setDl] = useState({ from: '2020-01', to: '2024-12' });
   const versions = useQuery({ queryKey: ['versions', region.id], queryFn: () => dataApi.versions(region.id), refetchInterval: (q) => (q.state.data?.some((x) => x.status === 'importing') ? 1000 : false) });
   const inv = () => { qc.invalidateQueries({ queryKey: ['versions'] }); qc.invalidateQueries({ queryKey: ['regions'] }); qc.invalidateQueries({ queryKey: ['public'] }); };
@@ -132,7 +134,21 @@ function Versions({ region }: { region: Region }) {
     onSuccess: (v) => { preview.reset(); setCode(''); inv(); toast({ tone: 'info', title: `Đang nhập phiên bản ${v.code}`, text: 'Hệ thống ghi ô lưới và số đo vào CSDL trong hàng đợi.' }); },
   });
   const activate = useMutation({ mutationFn: dataApi.activateVersion, onSuccess: () => { inv(); toast({ tone: 'success', title: 'Đã kích hoạt phiên bản dữ liệu' }); }, onError: (e) => toast({ tone: 'error', title: 'Không kích hoạt được', text: (e as Error).message }) });
-  const remove = useMutation({ mutationFn: (id: number) => dataApi.deleteVersion(id), onSuccess: (r) => { inv(); setDel(null); toast({ tone: 'success', title: 'Đã xóa phiên bản', text: r.deleted_observations != null ? `Đã xóa ${fmtInt(r.deleted_observations)} dòng số đo.` : undefined }); }, onError: (e) => { setDel(null); toast({ tone: 'error', title: 'Không xóa được', text: (e as Error).message }); } });
+  const remove = useMutation({
+    mutationFn: ({ v, confirm }: { v: DatasetVersion; confirm?: boolean }) => dataApi.deleteVersion(v.id, confirm),
+    onSuccess: (r) => {
+      inv(); setDel(null); setDepends(null);
+      const runs = r.deleted_runs ? ` và ${fmtInt(r.deleted_runs)} lần chạy` : '';
+      toast({ tone: 'success', title: 'Đã xóa phiên bản', text: r.deleted_observations != null ? `Đã xóa ${fmtInt(r.deleted_observations)} dòng số đo${runs}.` : undefined });
+    },
+    onError: (e, { v, confirm }) => {
+      const err = e as ApiError;
+      setDel(null);
+      if (err.status === 409 && err.data?.dependent_runs && !confirm) { setDepends({ v, message: err.message }); return; }
+      setDepends(null);
+      toast({ tone: 'error', title: 'Không xóa được', text: err.message });
+    },
+  });
   const download = useMutation({ mutationFn: () => dataApi.download(region.id, { month_from: dl.from, month_to: dl.to }) });
   const pick = (f: File | undefined) => { if (f) { confirm.reset(); preview.mutate(f); } if (input.current) input.current.value = ''; };
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files[0]); };
@@ -183,7 +199,8 @@ function Versions({ region }: { region: Region }) {
         )}
       </QueryState>
       {preview.data && <PreviewDialog p={preview.data} code={code} onCode={setCode} onClose={() => preview.reset()} onConfirm={(m) => confirm.mutate(m)} loading={confirm.isPending} error={confirm.error as ApiError | null} />}
-      <ConfirmDialog open={del != null} title={`Xóa phiên bản ${del?.code}?`} message="Xóa số đo của phiên bản này và tệp gốc trong MinIO (nếu không phiên bản nào khác dùng). Không xóa được phiên bản đang dùng." confirmLabel="Xóa" danger loading={remove.isPending} onConfirm={() => remove.mutate(del!.id)} onClose={() => setDel(null)} />
+      <ConfirmDialog open={del != null} title={`Xóa phiên bản ${del?.code}?`} message="Xóa số đo của phiên bản này và tệp gốc trong MinIO (nếu không phiên bản nào khác dùng). Không xóa được phiên bản đang dùng." confirmLabel="Xóa" danger loading={remove.isPending} onConfirm={() => remove.mutate({ v: del! })} onClose={() => setDel(null)} />
+      <ConfirmDialog open={depends != null} title={`Xóa cả lần chạy của phiên bản ${depends?.v.code}?`} message={`${depends?.message ?? ''} Nhãn cụm và chỉ số của các lần chạy này cũng bị xóa, không hoàn tác được.`} confirmLabel="Xóa phiên bản và lần chạy" danger loading={remove.isPending} onConfirm={() => remove.mutate({ v: depends!.v, confirm: true })} onClose={() => setDepends(null)} />
     </div>
   );
 }

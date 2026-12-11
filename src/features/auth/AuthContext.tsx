@@ -48,9 +48,9 @@ export function RequireAuth({ roles, children }: { roles?: Role[]; children: Rea
   return <>{children}</>;
 }
 
-/** Trang đầu sau đăng nhập. Người xem không có khu nội bộ. Ở API thật (Đợt 1) chưa có F4 nên nhà nghiên cứu vào trang dữ liệu. */
+/** Trang đầu sau đăng nhập. Người xem không có khu nội bộ. */
 export const homeFor = (role: Role) =>
-  role === 'admin' ? '/app/quan-tri/vung' : role === 'researcher' ? (USE_MOCK ? '/app/chay' : '/app/du-lieu') : '/';
+  role === 'admin' ? '/app/quan-tri/vung' : role === 'researcher' ? '/app/chay' : '/';
 
 /** Trang sau đăng nhập: chỉ nhận đường dẫn nội bộ mà vai trò được vào, còn lại về trang chủ của vai trò. */
 export function nextFor(role: Role, next: string | null): string {

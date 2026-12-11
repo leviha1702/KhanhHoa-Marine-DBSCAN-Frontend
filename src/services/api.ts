@@ -49,7 +49,8 @@ export const dataApi = {
   importVersion: (regionId: number, b: { upload_id: string; code?: string; on_duplicate: 'skip' | 'overwrite' }) => api.post<DatasetVersion>(`/regions/${regionId}/dataset-versions`, b),
   download: (regionId: number, b: { month_from: string; month_to: string }) => api.post<DatasetVersion>(`/regions/${regionId}/downloads`, b),
   activateVersion: (id: number) => api.patch<DatasetVersion>(`/dataset-versions/${id}`, { is_active: true }),
-  deleteVersion: (id: number) => api.del<{ ok: true; deleted_observations?: number }>(`/dataset-versions/${id}`),
+  /** confirm: xóa cả lần chạy phụ thuộc (F2.6); không xác nhận mà có lần chạy → 409 kèm dependent_runs. */
+  deleteVersion: (id: number, confirm = false) => api.del<{ ok: true; deleted_observations?: number; deleted_runs?: number }>(`/dataset-versions/${id}${confirm ? '?confirm=1' : ''}`),
   stats: (versionId: number, month: string) => api.get<DataStats>(`/dataset-versions/${versionId}/stats${qs({ month })}`),
   observations: (versionId: number, month: string, page: number, per_page = 20) => api.get<Page<Observation>>(`/dataset-versions/${versionId}/observations${qs({ month, page, per_page })}`),
   kDistance: (versionId: number, month: string, k: number) => api.get<{ distances: number[]; suggested_eps: number; suggested_min_pts: number }>(`/dataset-versions/${versionId}/k-distance${qs({ month, k })}`),

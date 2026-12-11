@@ -10,11 +10,15 @@ import { Alert, ErrorState, Loading } from '../../components/States';
 import { useToast } from '../../components/Toast';
 import { RegionGate } from '../../features/region/RegionGate';
 import { dataApi, runApi, templateApi, type RunInput } from '../../services/api';
+import { isAvailable } from '../../services/client';
 import type { ApiError, Method } from '../../services/types';
 import { fmt, fmtMonth, fmtMs, fmtPct, METHOD_CODE, METHOD_LABEL, RUN_STATUS } from '../../utils/format';
 
 const KDistanceChart = lazy(() => import('../../features/charts/KDistanceChart'));
 const METHODS: Method[] = ['baseline', 'spatial', 'network', 'network_adaptive'];
+/** Mẫu cấu hình (F4.9) và gợi ý k-distance (F4.2) làm ở Đ9: ẩn/khóa khi chưa có API thật. */
+const CAN_TEMPLATES = isAvailable('GET', '/config-templates');
+const CAN_KDIST = isAvailable('GET', '/dataset-versions/0/k-distance');
 const DEFAULTS: Record<Method, Pick<RunInput, 'eps' | 'min_pts' | 'w_t' | 'w_s' | 'w_x'>> = {
   baseline: { eps: 0.3, min_pts: 8, w_t: 1, w_s: 1, w_x: 0 },
   spatial: { eps: 0.35, min_pts: 10, w_t: 1, w_s: 1, w_x: 0.5 },
@@ -33,7 +37,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
   const toast = useToast();
   const versions = useQuery({ queryKey: ['versions', regionId], queryFn: () => dataApi.versions(regionId) });
   const networks = useQuery({ queryKey: ['networks', regionId], queryFn: () => dataApi.networks(regionId) });
-  const templates = useQuery({ queryKey: ['templates'], queryFn: templateApi.list });
+  const templates = useQuery({ queryKey: ['templates'], queryFn: templateApi.list, enabled: CAN_TEMPLATES });
   const [f, setF] = useState<RunInput>({ dataset_version_id: versionId, method: 'network', month: '2023-07', network_id: null, ...DEFAULTS.network });
   useEffect(() => {
     const first = networks.data?.find((n) => n.status === 'ready');
@@ -61,7 +65,12 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
   const kd = useQuery({ queryKey: ['kdist', f.dataset_version_id, f.month, k], queryFn: () => dataApi.kDistance(f.dataset_version_id, f.month, k), enabled: showK });
   const create = useMutation({
     mutationFn: () => runApi.create({ ...f, network_id: isNet ? f.network_id : null }),
-    onSuccess: (r) => { setRunId(r.id); qc.invalidateQueries({ queryKey: ['runs'] }); toast({ tone: 'info', title: `Đã đưa lần chạy #${r.id} vào hàng đợi`, text: 'Bạn có thể rời trang, kết quả vẫn được lưu.' }); },
+    onSuccess: (r) => {
+      setRunId(r.id); qc.invalidateQueries({ queryKey: ['runs'] });
+      toast(r.reused
+        ? { tone: 'info', title: `Dùng lại lần chạy #${r.id}`, text: 'Cùng tham số, phiên bản dữ liệu và phiên bản thuật toán đã chạy xong nên không chạy lại.' }
+        : { tone: 'info', title: `Đã đưa lần chạy #${r.id} vào hàng đợi`, text: 'Bạn có thể rời trang, kết quả vẫn được lưu.' });
+    },
   });
   const saveTpl = useMutation({
     mutationFn: () => templateApi.create({ name: tplName, method: f.method, params: { eps: f.eps, min_pts: f.min_pts, w_t: f.w_t, w_s: f.w_s, w_x: f.w_x, network_id: isNet ? f.network_id : null } }),
@@ -83,10 +92,10 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
       <div className="grid-2" style={{ marginTop: 16, alignItems: 'start' }}>
         <form className="panel stack" onSubmit={submit} noValidate aria-label="Cấu hình lần chạy">
           <div className="panel-title"><h3>Cấu hình</h3>
-            <SelectField label="Dùng mẫu" className="hide-sm" value="" onChange={(e) => { const t = templates.data?.find((x) => x.id === Number(e.target.value)); if (t) setF((p) => ({ ...p, method: t.method, ...t.params, network_id: t.params.network_id ?? p.network_id })); }}>
+            {CAN_TEMPLATES && <SelectField label="Dùng mẫu" className="hide-sm" value="" onChange={(e) => { const t = templates.data?.find((x) => x.id === Number(e.target.value)); if (t) setF((p) => ({ ...p, method: t.method, ...t.params, network_id: t.params.network_id ?? p.network_id })); }}>
               <option value="">{templates.isPending ? 'Đang tải...' : templates.data?.length ? 'Chọn mẫu cấu hình' : 'Chưa có mẫu'}</option>
               {templates.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </SelectField>
+            </SelectField>}
           </div>
           <div className="grid-2">
             <SelectField label="Phiên bản dữ liệu" value={f.dataset_version_id} onChange={(e) => set('dataset_version_id', Number(e.target.value))}>
@@ -122,8 +131,8 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
           {create.isError && !Object.keys(errs).length && <Alert tone="danger">{(create.error as Error).message}</Alert>}
           <div className="row">
             <Button type="submit" icon="run" loading={create.isPending} disabled={isNet && !readyNets.length}>Chạy</Button>
-            <Button variant="secondary" icon="search" onClick={() => setShowK(true)}>Gợi ý tham số</Button>
-            <Button variant="ghost" icon="template" onClick={() => setSaveOpen(true)}>Lưu thành mẫu</Button>
+            <Button variant="secondary" icon="search" onClick={() => setShowK(true)} disabled={!CAN_KDIST} title={CAN_KDIST ? undefined : 'Gợi ý k-distance (F4.2) làm ở đợt sau'}>Gợi ý tham số</Button>
+            {CAN_TEMPLATES && <Button variant="ghost" icon="template" onClick={() => setSaveOpen(true)}>Lưu thành mẫu</Button>}
           </div>
         </form>
 
@@ -133,6 +142,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
               <div className="panel-title"><h3>Lần chạy #{runId}</h3>{run.data && <StatusBadge map={RUN_STATUS} value={run.data.status} />}</div>
               {run.isPending ? <Loading /> : run.data!.status === 'done' ? (
                 <>
+                  {run.data!.message && <Alert tone="warning">{run.data!.message}</Alert>}
                   <dl className="kv">
                     <dt>Số cụm</dt><dd>{run.data!.n_clusters}</dd>
                     <dt>Tỷ lệ nhiễu</dt><dd>{fmtPct(run.data!.noise_ratio)}</dd>
@@ -144,7 +154,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
                   <div className="row" style={{ marginTop: 12 }}><ButtonLink to={`/app/lan-chay/${runId}`}>Xem bản đồ cụm</ButtonLink></div>
                 </>
               ) : run.data!.status === 'failed' ? (
-                <Alert tone="danger">Lần chạy lỗi: không tìm thấy cụm nào với cấu hình này. Thử tăng ε hoặc giảm MinPts, hoặc dùng Gợi ý tham số.</Alert>
+                <Alert tone="danger">{run.data!.message ?? 'Lần chạy bị lỗi. Kiểm tra tham số rồi chạy lại.'}</Alert>
               ) : (
                 <div className="stack">
                   <div className="progress" aria-hidden="true"><span style={{ width: run.data!.status === 'queued' ? '15%' : '60%' }} /></div>

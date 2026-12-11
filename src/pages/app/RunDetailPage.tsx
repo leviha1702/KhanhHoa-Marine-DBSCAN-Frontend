@@ -13,7 +13,11 @@ import { GridMap } from '../../features/map/GridMap';
 import { ClusterLegend } from '../../features/map/Legend';
 import { useGrid, useRunLabels } from '../../features/map/useMapData';
 import { runApi } from '../../services/api';
+import { isAvailable } from '../../services/client';
 import { fmt, fmtDateTime, fmtInt, fmtMonth, fmtMs, fmtPct, METHOD_CODE, METHOD_LABEL, RUN_STATUS } from '../../utils/format';
+
+/** Tính lại chỉ số theo yêu cầu (F5.1, POST /runs/{id}/metrics) làm ở đợt sau. */
+const CAN_RECOMPUTE = isAvailable('POST', '/runs/0/metrics');
 
 /** S07 chi tiết - F4.7 xem lại, chạy lại, xóa; F5.1 bộ chỉ số. */
 export default function RunDetailPage() {
@@ -46,10 +50,11 @@ export default function RunDetailPage() {
         actions={<>
           <StatusBadge map={RUN_STATUS} value={r.status} />{r.is_published && <Badge tone="info">Đã công bố</Badge>}
           {me?.role === 'researcher' && <ButtonLink variant="secondary" icon="refresh" to={`/app/chay?tu-lan-chay=${r.id}`}>Chạy lại</ButtonLink>}
-          {me?.role === 'researcher' && done && <Button variant="ghost" onClick={() => recompute.mutate()} loading={recompute.isPending}>Tính lại chỉ số</Button>}
+          {me?.role === 'researcher' && done && CAN_RECOMPUTE && <Button variant="ghost" onClick={() => recompute.mutate()} loading={recompute.isPending}>Tính lại chỉ số</Button>}
           {mine && <Button variant="danger" icon="trash" disabled={r.is_published} title={r.is_published ? 'Lần chạy đã công bố, không xóa được' : undefined} onClick={() => setDel(true)}>Xóa</Button>}
         </>} />
-      {r.status === 'failed' && <Alert tone="danger">Lần chạy lỗi: không tìm thấy cụm nào với cấu hình này (chi tiết lỗi ghi trong nhật ký máy chủ). Thử Chạy lại với ε lớn hơn.</Alert>}
+      {r.status === 'failed' && <Alert tone="danger">{r.message ?? 'Lần chạy bị lỗi.'} Chi tiết lỗi ghi trong nhật ký máy chủ.</Alert>}
+      {r.status === 'done' && r.message && <Alert tone="warning">{r.message}</Alert>}
       {(r.status === 'queued' || r.status === 'running') && <Alert tone="info">{r.status === 'queued' ? 'Đang chờ trong hàng đợi...' : 'Đang chạy thuật toán và tính chỉ số...'} Trang tự cập nhật.</Alert>}
       <div className="grid-4" style={{ margin: '16px 0' }}>
         <Stat label="Số cụm" value={r.n_clusters ?? '-'} />

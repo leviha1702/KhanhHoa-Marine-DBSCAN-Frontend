@@ -15,7 +15,7 @@ const http = axios.create({ baseURL: BASE, withCredentials: true, withXSRFToken:
 
 export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
-/** API backend đã có ở Đợt 1 (F1.1-F1.5, F2.1, F2.3-F2.6, F3.1-F3.4, F6.1-F6.2). */
+/** API backend đã có: Đợt 1 (F1.1-F1.5, F2.1, F2.3-F2.6, F3.1-F3.4, F6.1-F6.2), Đ5 (F4.1, F4.3-F4.5, F4.7, F5.1). */
 const STAGE_APIS: [Method, RegExp][] = [
   ['POST', /^\/auth\/(login|logout|change-password)$/],
   ['GET', /^\/auth\/(me|session)$/],
@@ -25,6 +25,7 @@ const STAGE_APIS: [Method, RegExp][] = [
   ['GET', /^\/dataset-versions\/\d+(\/stats|\/observations)?$/], ['PATCH', /^\/dataset-versions\/\d+$/], ['DELETE', /^\/dataset-versions\/\d+$/],
   ['GET', /^\/regions\/\d+\/networks$/], ['POST', /^\/regions\/\d+\/networks$/], ['GET', /^\/networks\/\d+(\/edges)?$/],
   ['GET', /^\/public\/regions$/], ['GET', /^\/public\/regions\/\d+\/(grid|months|values)$/],
+  ['GET', /^\/runs$/], ['POST', /^\/runs$/], ['GET', /^\/runs\/\d+(\/labels)?$/], ['DELETE', /^\/runs\/\d+$/],
 ];
 
 /** API này đã có ở backend chưa (luôn có ở chế độ dữ liệu mẫu). */
@@ -36,10 +37,11 @@ export function isAvailable(method: Method, path: string): boolean {
 
 export const LATER_MESSAGE = 'Chức năng này thuộc đợt phát triển sau, chưa có API thật ở Đợt 1.';
 
-export function apiError(status: number, message: string, errors?: Record<string, string[]>): ApiError {
+export function apiError(status: number, message: string, errors?: Record<string, string[]>, data?: Record<string, unknown>): ApiError {
   const e = new Error(message) as ApiError;
   e.status = status;
   e.errors = errors;
+  e.data = data;
   return e;
 }
 
@@ -65,7 +67,7 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
     }
   } catch (err) {
     const ax = err as AxiosError<{ message?: string; errors?: Record<string, string[]> }>;
-    throw apiError(ax.response?.status ?? 0, ax.response?.data?.message ?? 'Không kết nối được máy chủ.', ax.response?.data?.errors);
+    throw apiError(ax.response?.status ?? 0, ax.response?.data?.message ?? 'Không kết nối được máy chủ.', ax.response?.data?.errors, ax.response?.data);
   }
 }
 

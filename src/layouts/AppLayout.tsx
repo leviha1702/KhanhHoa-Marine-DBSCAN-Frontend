@@ -11,12 +11,12 @@ import { RegionProvider, useRegion } from '../store/RegionContext';
 import { Brand } from './PublicLayout';
 import { UserMenu } from './UserMenu';
 
-/** ready: trang đã nối API thật ở Đợt 1. Trang khác vẫn mở được nhưng ghi rõ "Đợt sau" khi chạy với API thật. */
+/** ready: trang đã nối API thật (Đợt 1, Đ5). Trang khác vẫn mở được nhưng ghi rõ "Đợt sau" khi chạy với API thật. */
 const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string; icon: string; code: string; ready?: true }[] }[] = [
   { title: 'Nghiên cứu', roles: ['researcher'], items: [
-    { to: '/app/chay', label: 'Cấu hình và chạy', icon: 'run', code: 'S05' },
+    { to: '/app/chay', label: 'Cấu hình và chạy', icon: 'run', code: 'S05', ready: true },
     { to: '/app/lo', label: 'Chạy hàng loạt', icon: 'batch', code: 'S06' },
-    { to: '/app/lan-chay', label: 'Lịch sử lần chạy', icon: 'log', code: 'S07' },
+    { to: '/app/lan-chay', label: 'Lịch sử lần chạy', icon: 'log', code: 'S07', ready: true },
     { to: '/app/mau-cau-hinh', label: 'Mẫu cấu hình', icon: 'template', code: 'S10' },
   ] },
   { title: 'Đánh giá', roles: ['researcher', 'admin'], items: [
@@ -33,7 +33,7 @@ const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string
   { title: 'Quản trị', roles: ['admin'], items: [
     { to: '/app/quan-tri/vung', label: 'Vùng và dữ liệu', icon: 'map', code: 'S12', ready: true },
     { to: '/app/quan-tri/cong-bo', label: 'Công bố kết quả', icon: 'publish', code: 'S14' },
-    { to: '/app/lan-chay', label: 'Lần chạy (xem)', icon: 'log', code: 'S07' },
+    { to: '/app/lan-chay', label: 'Lần chạy (xem)', icon: 'log', code: 'S07', ready: true },
     { to: '/app/quan-tri/tai-khoan', label: 'Tài khoản', icon: 'users', code: 'S15', ready: true },
     { to: '/app/quan-tri/nhat-ky', label: 'Nhật ký hệ thống', icon: 'shield', code: 'S16' },
     { to: '/app/quan-tri/phan-hoi', label: 'Phản hồi', icon: 'message', code: 'S17' },
@@ -92,7 +92,7 @@ export function AppLayout() {
               <h2>{g.title}</h2>
               {g.items.map((it) => (
                 <NavLink key={it.to + it.label} to={it.to} end={it.to === '/app/lan-chay' ? false : undefined}>
-                  <Icon name={it.icon} />{it.label}{!USE_MOCK && !it.ready && <span className="nav-later" title="Chưa có API thật ở Đợt 1">Đợt sau</span>}
+                  <Icon name={it.icon} />{it.label}{!USE_MOCK && !it.ready && <span className="nav-later" title="Chưa có API thật, làm ở đợt sau">Đợt sau</span>}
                 </NavLink>
               ))}
             </div>

@@ -137,6 +137,11 @@ export interface ClusteringRun {
   runtime_ms: number | null;
   is_published: boolean;
   created_at: string;
+  /** Cảnh báo (dưới 2 cụm) hoặc thông báo lỗi chung khi status = failed. */
+  message?: string | null;
+  /** POST /runs: true khi dùng lại lần chạy trùng tham số đã xong (10.2 #4). */
+  reused?: boolean;
+  algo_version?: string | null;
 }
 
 export interface ClusterSummary {
@@ -244,4 +249,5 @@ export interface Report {
 
 export interface Page<T> { data: T[]; total: number; page: number; per_page: number }
 
-export interface ApiError extends Error { status: number; errors?: Record<string, string[]> }
+/** data: thân response lỗi (ví dụ dependent_runs khi xóa phiên bản, F2.6). */
+export interface ApiError extends Error { status: number; errors?: Record<string, string[]>; data?: Record<string, unknown> }
