@@ -20,8 +20,8 @@ const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string
     { to: '/app/mau-cau-hinh', label: 'Mẫu cấu hình', icon: 'template', code: 'S10' },
   ] },
   { title: 'Đánh giá', roles: ['researcher', 'admin'], items: [
-    { to: '/app/so-sanh', label: 'So sánh phương pháp', icon: 'chart', code: 'S03' },
-    { to: '/app/on-dinh', label: 'Độ ổn định (ARI)', icon: 'stability', code: 'S08' },
+    { to: '/app/so-sanh', label: 'So sánh phương pháp', icon: 'chart', code: 'S03', ready: true },
+    { to: '/app/on-dinh', label: 'Độ ổn định (ARI)', icon: 'stability', code: 'S08', ready: true },
   ] },
   { title: 'Đánh giá', roles: ['researcher'], items: [
     { to: '/app/bao-cao', label: 'Xuất báo cáo', icon: 'report', code: 'S09' },

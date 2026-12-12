@@ -1,7 +1,7 @@
 // Hàm gọi API theo docs/02-ky-thuat/architecture.md §10. Đổi sang API thật: đặt VITE_USE_MOCK=false (xem client.ts).
 import { api } from './client';
 import type {
-  AuditLog, ClusterResult, ClusteringRun, Comparison, ConfigTemplate, DatasetVersion, DataStats, Feedback, Grid,
+  AuditLog, ClusterResult, ClusteringRun, Comparison, ComparisonBatch, ConfigTemplate, DatasetVersion, DataStats, Feedback, Grid,
   GridNetwork, ImportPreview, Me, Method, MonthValues, NetworkEdges, Notification, Page, Region, Report, RunBatch, User,
 } from './types';
 
@@ -87,8 +87,10 @@ export const templateApi = {
 };
 
 export const evalApi = {
-  comparison: (datasetVersion: number, from: string, to: string) => api.get<Comparison>(`/comparison${qs({ dataset_version: datasetVersion, from, to })}`),
-  stability: (datasetVersion: number, method: Method, from: string, to: string) => api.get<{ month: string; ari: number | null; run_id: number }[]>(`/stability${qs({ dataset_version: datasetVersion, method, from, to })}`),
+  /** batchId: lô làm tập so sánh; bỏ trống = lô xong gần nhất của phiên bản dữ liệu. */
+  comparison: (datasetVersion: number, from: string, to: string, batchId?: number | null) => api.get<Comparison>(`/comparison${qs({ dataset_version: datasetVersion, from, to, batch_id: batchId })}`),
+  comparisonBatches: (datasetVersion: number) => api.get<ComparisonBatch[]>(`/comparison/batches${qs({ dataset_version: datasetVersion })}`),
+  stability: (datasetVersion: number, method: Method, from: string, to: string, batchId?: number | null) => api.get<{ month: string; ari: number | null; run_id: number }[]>(`/stability${qs({ dataset_version: datasetVersion, method, from, to, batch_id: batchId })}`),
   reports: (page = 1) => api.get<Page<Report>>(`/reports${qs({ page })}`),
   createReport: (b: { region_id: number; name: string; format: Report['format']; sections: string[]; from: string; to: string }) => api.post<Report>('/reports', b),
   downloadReport: (id: number) => api.get<{ filename: string; mime: string; content: string }>(`/reports/${id}/download`),

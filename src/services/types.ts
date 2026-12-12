@@ -227,9 +227,24 @@ export interface ComparisonRow {
   spatial_fragments: number | null;
   runtime_ms: number | null;
 }
+/** Lô làm tập so sánh (F5.2-F5.4): một cấu hình cho nhiều tháng × thuật toán. */
+export interface ComparisonBatch {
+  id: number;
+  user_name: string | null;
+  status: BatchStatus;
+  methods: Method[];
+  month_from: string | null;
+  month_to: string | null;
+  params: { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number } | null;
+  network_id: number | null;
+  total_runs: number;
+  done_runs: number;
+  created_at: string;
+}
 export interface Comparison {
   rows: ComparisonRow[];
-  series: { month: string; values: Partial<Record<Method, ClusteringRun | undefined>> }[];
+  series: { month: string; values: Partial<Record<Method, Partial<ClusteringRun> | undefined>> }[];
+  batch?: ComparisonBatch | null;
 }
 
 export interface DataStats {

@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useState } from 'react';
+import { Link } from 'react-router';
 import { SelectField } from '../../components/Field';
 import { PageHeader } from '../../components/Page';
-import { Empty, ErrorState, Loading, QueryState } from '../../components/States';
+import { Alert, Empty, ErrorState, Loading, QueryState } from '../../components/States';
 import { Tabs } from '../../components/Tabs';
 import type { MetricKey } from '../../features/charts/ComparisonCharts';
 import { RegionGate } from '../../features/region/RegionGate';
 import { useMonths, useRegions } from '../../features/map/useMapData';
 import { evalApi, publicApi } from '../../services/api';
-import type { Comparison, ComparisonRow } from '../../services/types';
+import type { Comparison, ComparisonBatch, ComparisonRow } from '../../services/types';
 import { fmt, fmtMonth, fmtMs, fmtPct, METHOD_LABEL } from '../../utils/format';
 
 const Charts = lazy(() => import('../../features/charts/ComparisonCharts'));
@@ -58,6 +59,30 @@ export function ComparisonView({ data }: { data: Comparison }) {
   );
 }
 
+export const batchLabel = (b: ComparisonBatch) =>
+  `Lô #${b.id} · ${b.month_from ? fmtMonth(b.month_from) : '?'}-${b.month_to ? fmtMonth(b.month_to) : '?'} · ε ${b.params ? fmt(b.params.eps) : '?'} · MinPts ${b.params?.min_pts ?? '?'}${b.user_name ? ` · ${b.user_name}` : ''}`;
+
+/** Chọn lô làm tập so sánh (F5.2-F5.4); trống = lô xong gần nhất. */
+export function BatchSelect({ versionId, value, onChange }: { versionId: number; value: number | null; onChange: (id: number | null) => void }) {
+  const q = useQuery({ queryKey: ['comparison-batches', versionId], queryFn: () => evalApi.comparisonBatches(versionId) });
+  return (
+    <SelectField label="Tập so sánh (lô chạy hàng loạt)" value={value ?? ''} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)} disabled={!q.data?.length}>
+      <option value="">{q.isPending ? 'Đang tải...' : q.data?.length ? 'Lô xong gần nhất' : 'Chưa có lô nào'}</option>
+      {q.data?.map((b) => <option key={b.id} value={b.id}>{batchLabel(b)}</option>)}
+    </SelectField>
+  );
+}
+
+export function BatchInfo({ batch }: { batch: ComparisonBatch }) {
+  const p = batch.params;
+  return (
+    <Alert tone="info">
+      Đang so sánh <b>{batchLabel(batch)}</b>{p ? ` · trọng số T/S ${p.w_t}/${p.w_s}, không gian ${p.w_x}, khoảng cách F4.5 ${p.w_x_network ?? 0}` : ''}
+      {batch.network_id ? ` · mạng lưới #${batch.network_id}` : ''}. Chỉ số đọc từ kết quả đã lưu, không chạy lại thuật toán.
+    </Alert>
+  );
+}
+
 export function RangeSelect({ months, from, to, onFrom, onTo }: { months: string[]; from: string; to: string; onFrom: (v: string) => void; onTo: (v: string) => void }) {
   return (
     <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -85,28 +110,32 @@ function ComparisonBody({ internal, regionId: fixedRegion, versionId }: { intern
   const all = months.data?.months ?? [];
   const [from, setFrom] = useState('2020-01');
   const [to, setTo] = useState('2024-12');
+  const [batchId, setBatchId] = useState<number | null>(null);
   const q = useQuery({
-    queryKey: ['comparison', internal, regionId, versionId, from, to],
-    queryFn: () => (internal ? evalApi.comparison(versionId!, from, to) : publicApi.comparison(regionId!, from, to)),
+    queryKey: ['comparison', internal, regionId, versionId, batchId, from, to],
+    queryFn: () => (internal ? evalApi.comparison(versionId!, from, to, batchId) : publicApi.comparison(regionId!, from, to)),
     enabled: (internal ? versionId != null : regionId != null) && from <= to,
     placeholderData: (p) => p,
   });
   const body = (
     <>
       <PageHeader overline={internal ? 'Đánh giá' : 'Công khai'} title="So sánh phương pháp" code="F5.2 · F5.3"
-        description={internal ? 'Chỉ số của 3 phương pháp trên phiên bản dữ liệu đang dùng của vùng làm việc; chỉ đọc chỉ số đã lưu, không chạy lại thuật toán.' : 'Chỉ số của các kết quả đã công bố. Silhouette càng cao càng tốt, Davies-Bouldin càng thấp càng tốt, số mảnh không gian bằng 1 nghĩa là mỗi cụm liền một khối.'} />
+        description={internal ? 'Chỉ số của các phương pháp trong một lô chạy hàng loạt (cùng cấu hình cho mọi tháng) trên phiên bản dữ liệu đang dùng; chỉ đọc chỉ số đã lưu, không chạy lại thuật toán.' : 'Chỉ số của các kết quả đã công bố. Silhouette càng cao càng tốt, Davies-Bouldin càng thấp càng tốt, số mảnh không gian bằng 1 nghĩa là mỗi cụm liền một khối.'} />
       <div className="section-band row" style={{ marginBottom: 16, alignItems: 'flex-end' }}>
         {!internal && (
           <SelectField label="Vùng" value={regionId ?? ''} onChange={(e) => setPicked(Number(e.target.value))} disabled={!regions.data?.length}>
             {regions.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </SelectField>
         )}
+        {internal && versionId != null && <BatchSelect versionId={versionId} value={batchId} onChange={setBatchId} />}
         {all.length ? <RangeSelect months={all} from={from} to={to} onFrom={setFrom} onTo={setTo} /> : <span className="skeleton" style={{ display: 'block', width: 240 }} />}
       </div>
       {!internal && (regions.isError || months.isError) ? <ErrorState error={regions.error ?? months.error} onRetry={() => { regions.refetch(); months.refetch(); }} />
         : regions.data && !regions.data.length ? <Empty title="Chưa có vùng nào được công bố" /> : (
-        <QueryState query={q} isEmpty={(d) => !d.rows.length} empty={<Empty title="Chưa có kết quả trong khoảng tháng này" text="Chọn khoảng tháng khác hoặc chờ quản trị viên công bố kết quả." />}>
-          {(d) => <ComparisonView data={d} />}
+        <QueryState query={q} isEmpty={(d) => !d.rows.length} empty={internal
+          ? <Empty title={q.data?.batch ? 'Lô này không có kết quả trong khoảng tháng đã chọn' : 'Chưa có lô nào chạy xong'} text={<>So sánh dùng kết quả của một lô chạy hàng loạt. <Link to="/app/lo">Tạo lô ở trang Chạy hàng loạt</Link>.</>} />
+          : <Empty title="Chưa có kết quả trong khoảng tháng này" text="Chọn khoảng tháng khác hoặc chờ quản trị viên công bố kết quả." />}>
+          {(d) => <div className="stack">{internal && d.batch && <BatchInfo batch={d.batch} />}<ComparisonView data={d} /></div>}
         </QueryState>
       )}
     </>
