@@ -32,7 +32,7 @@ const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string
   ] },
   { title: 'Quản trị', roles: ['admin'], items: [
     { to: '/app/quan-tri/vung', label: 'Vùng và dữ liệu', icon: 'map', code: 'S12', ready: true },
-    { to: '/app/quan-tri/cong-bo', label: 'Công bố kết quả', icon: 'publish', code: 'S14' },
+    { to: '/app/quan-tri/cong-bo', label: 'Công bố kết quả', icon: 'publish', code: 'S14', ready: true },
     { to: '/app/lan-chay', label: 'Lần chạy (xem)', icon: 'log', code: 'S07', ready: true },
     { to: '/app/quan-tri/tai-khoan', label: 'Tài khoản', icon: 'users', code: 'S15', ready: true },
     { to: '/app/quan-tri/nhat-ky', label: 'Nhật ký hệ thống', icon: 'shield', code: 'S16' },
@@ -100,7 +100,7 @@ export function AppLayout() {
           <div className="sidebar-group">
             <h2>Công khai</h2>
             <NavLink to="/" end><Icon name="map" />Bản đồ công khai</NavLink>
-            <NavLink to="/so-sanh-ban-do"><Icon name="compare" />Hai bản đồ song song{!USE_MOCK && <span className="nav-later" title="Chưa có API thật ở Đợt 1">Đợt sau</span>}</NavLink>
+            <NavLink to="/so-sanh-ban-do"><Icon name="compare" />Hai bản đồ song song</NavLink>
           </div>
         </nav>
         <div className={`sidebar-backdrop${open ? ' is-open' : ''}`} onClick={() => setOpen(false)} aria-hidden="true" />

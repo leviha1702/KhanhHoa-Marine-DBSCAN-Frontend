@@ -15,7 +15,7 @@ import { fmt, fmtMonth, MAIN_METHODS, METHOD_LABEL } from '../../utils/format';
 import { inSeason, type Season } from '../../utils/seasons';
 
 type Layer = Variable | 'clusters';
-/** Lớp cụm cần bản công bố (F4.8, F6.3): đợt sau. Ở API thật Đợt 1 chỉ có nhiệt độ, độ mặn (F6.2). */
+/** Lớp cụm (F6.3) đọc bản công bố (F4.8); khi chưa có API (chế độ cũ) chỉ có nhiệt độ, độ mặn (F6.2). */
 const HAS_CLUSTERS = isAvailable('GET', '/public/regions/0/clusters');
 const LAYERS: { id: Layer; label: string }[] = [
   { id: 't', label: 'Nhiệt độ' },

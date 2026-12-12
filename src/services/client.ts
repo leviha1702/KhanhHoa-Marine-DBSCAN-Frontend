@@ -15,7 +15,7 @@ const http = axios.create({ baseURL: BASE, withCredentials: true, withXSRFToken:
 
 export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
-/** API backend đã có: Đợt 1 (F1.1-F1.5, F2.1, F2.3-F2.6, F3.1-F3.4, F6.1-F6.2), Đ5 (F4.1, F4.3-F4.5, F4.7, F5.1), Đ6 (F4.6, F1.10), Đ7 (F5.2-F5.4). */
+/** API backend đã có: Đợt 1 (F1.1-F1.5, F2.1, F2.3-F2.6, F3.1-F3.4, F6.1-F6.2), Đ5 (F4.1, F4.3-F4.5, F4.7, F5.1), Đ6 (F4.6, F1.10), Đ7 (F5.2-F5.4), Đ8 (F4.8, F6.3-F6.5, F6.7). */
 const STAGE_APIS: [Method, RegExp][] = [
   ['POST', /^\/auth\/(login|logout|change-password)$/],
   ['GET', /^\/auth\/(me|session)$/],
@@ -29,6 +29,8 @@ const STAGE_APIS: [Method, RegExp][] = [
   ['GET', /^\/batches(\/\d+)?$/], ['POST', /^\/batches$/], ['POST', /^\/batches\/\d+\/cancel$/],
   ['GET', /^\/notifications(\/unread-count)?$/], ['POST', /^\/notifications\/(read-all|\d+\/read)$/],
   ['GET', /^\/comparison(\/batches)?$/], ['GET', /^\/stability$/], ['GET', /^\/public\/regions\/\d+\/comparison$/],
+  ['POST', /^\/runs\/\d+\/publish$/], ['DELETE', /^\/runs\/\d+\/publish$/],
+  ['GET', /^\/public\/regions\/\d+\/(clusters|cells\/\d+)$/],
 ];
 
 /** API này đã có ở backend chưa (luôn có ở chế độ dữ liệu mẫu). */
