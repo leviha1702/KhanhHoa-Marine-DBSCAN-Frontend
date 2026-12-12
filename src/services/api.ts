@@ -14,7 +14,8 @@ const qs = (o: Record<string, string | number | boolean | undefined | null>) => 
 
 export interface CellDetail { id: number; row: number; col: number; lat: number; lon: number; month: string; t: number; s: number; u: number; v: number; speed: number; labels: Partial<Record<Method, number | null>> }
 export interface Observation { cell_id: number; row: number; col: number; lat: number; lon: number; t: number; s: number; u: number | null; v: number | null }
-export interface RunInput { dataset_version_id: number; method: Method; month: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; network_id?: number | null }
+/** template_id: lần chạy dùng mẫu cấu hình (F4.9) để đếm số lần dùng; lần chạy vẫn lưu bản sao tham số. */
+export interface RunInput { dataset_version_id: number; method: Method; month: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; network_id?: number | null; template_id?: number | null }
 
 export const authApi = {
   login: (email: string, password: string) => api.post<Me>('/auth/login', { email, password }),
@@ -53,7 +54,9 @@ export const dataApi = {
   deleteVersion: (id: number, confirm = false) => api.del<{ ok: true; deleted_observations?: number; deleted_runs?: number }>(`/dataset-versions/${id}${confirm ? '?confirm=1' : ''}`),
   stats: (versionId: number, month: string) => api.get<DataStats>(`/dataset-versions/${versionId}/stats${qs({ month })}`),
   observations: (versionId: number, month: string, page: number, per_page = 20) => api.get<Page<Observation>>(`/dataset-versions/${versionId}/observations${qs({ month, page, per_page })}`),
-  kDistance: (versionId: number, month: string, k: number) => api.get<{ distances: number[]; suggested_eps: number; suggested_min_pts: number }>(`/dataset-versions/${versionId}/k-distance${qs({ month, k })}`),
+  /** F4.2: theo đúng thước đo của thuật toán và trọng số đang chọn ở F4.1. */
+  kDistance: (versionId: number, month: string, k: number, m?: { method: Method; w_t: number; w_s: number; w_x: number; network_id?: number | null }) =>
+    api.get<{ distances: number[]; suggested_eps: number; suggested_min_pts: number; points?: number }>(`/dataset-versions/${versionId}/k-distance${qs({ month, k, ...m })}`),
   networks: (regionId: number) => api.get<GridNetwork[]>(`/regions/${regionId}/networks`),
   buildNetwork: (regionId: number, b: { connectivity: 4 | 8; h: number }) => api.post<GridNetwork>(`/regions/${regionId}/networks`, b),
   edges: (networkId: number, w?: { month: string; alpha: number; beta: number; gamma: number }) => api.get<NetworkEdges>(`/networks/${networkId}/edges${qs({ ...w })}`),

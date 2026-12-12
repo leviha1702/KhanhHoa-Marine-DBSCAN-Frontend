@@ -48,12 +48,13 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
   const [saveOpen, setSaveOpen] = useState(false);
   const [tplName, setTplName] = useState('');
   const [runId, setRunId] = useState<number | null>(null);
+  const [templateId, setTemplateId] = useState<number | null>(null);
 
   const fromRun = Number(sp.get('tu-lan-chay')) || null;
   const fromTpl = Number(sp.get('mau')) || null;
   const source = useQuery({ queryKey: ['run', fromRun], queryFn: () => runApi.get(fromRun!), enabled: fromRun != null });
   useEffect(() => { if (source.data) { const r = source.data; setF({ dataset_version_id: r.dataset_version_id, method: r.method, month: r.month, eps: r.eps, min_pts: r.min_pts, w_t: r.w_t, w_s: r.w_s, w_x: r.w_x, network_id: r.network_id }); } }, [source.data]);
-  useEffect(() => { const t = templates.data?.find((x) => x.id === fromTpl); if (t) setF((p) => ({ ...p, method: t.method, ...t.params })); }, [templates.data, fromTpl]);
+  useEffect(() => { const t = templates.data?.find((x) => x.id === fromTpl); if (t) { setF((p) => ({ ...p, method: t.method, ...t.params })); setTemplateId(t.id); } }, [templates.data, fromTpl]);
 
   const active = versions.data?.find((v) => v.is_active);
   const version = versions.data?.find((v) => v.id === f.dataset_version_id) ?? active;
@@ -62,9 +63,10 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
   const isNet = f.method.startsWith('network');
   const readyNets = (networks.data ?? []).filter((n) => n.status === 'ready');
 
-  const kd = useQuery({ queryKey: ['kdist', f.dataset_version_id, f.month, k], queryFn: () => dataApi.kDistance(f.dataset_version_id, f.month, k), enabled: showK });
+  const kdMethod = { method: f.method, w_t: f.w_t, w_s: f.w_s, w_x: f.w_x, network_id: isNet ? f.network_id : null };
+  const kd = useQuery({ queryKey: ['kdist', f.dataset_version_id, f.month, k, kdMethod], queryFn: () => dataApi.kDistance(f.dataset_version_id, f.month, k, kdMethod), enabled: showK && (!isNet || f.network_id != null) });
   const create = useMutation({
-    mutationFn: () => runApi.create({ ...f, network_id: isNet ? f.network_id : null }),
+    mutationFn: () => runApi.create({ ...f, network_id: isNet ? f.network_id : null, template_id: templateId }),
     onSuccess: (r) => {
       setRunId(r.id); qc.invalidateQueries({ queryKey: ['runs'] });
       toast(r.reused
@@ -92,7 +94,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
       <div className="grid-2" style={{ marginTop: 16, alignItems: 'start' }}>
         <form className="panel stack" onSubmit={submit} noValidate aria-label="Cấu hình lần chạy">
           <div className="panel-title"><h3>Cấu hình</h3>
-            {CAN_TEMPLATES && <SelectField label="Dùng mẫu" className="hide-sm" value="" onChange={(e) => { const t = templates.data?.find((x) => x.id === Number(e.target.value)); if (t) setF((p) => ({ ...p, method: t.method, ...t.params, network_id: t.params.network_id ?? p.network_id })); }}>
+            {CAN_TEMPLATES && <SelectField label="Dùng mẫu" className="hide-sm" value="" onChange={(e) => { const t = templates.data?.find((x) => x.id === Number(e.target.value)); if (t) { setF((p) => ({ ...p, method: t.method, ...t.params, network_id: t.params.network_id ?? p.network_id })); setTemplateId(t.id); } }}>
               <option value="">{templates.isPending ? 'Đang tải...' : templates.data?.length ? 'Chọn mẫu cấu hình' : 'Chưa có mẫu'}</option>
               {templates.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </SelectField>}
@@ -169,7 +171,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
                 <Button variant="ghost" compact iconOnly icon="close" onClick={() => setShowK(false)}>Đóng gợi ý</Button></div>
               <div className="row" style={{ alignItems: 'flex-end', marginBottom: 12 }}>
                 <TextField label="k (láng giềng thứ k)" type="number" min="2" max="20" value={k} onChange={(e) => setK(Math.max(2, Number(e.target.value)))} />
-                <p className="text-small text-muted">Tháng {fmtMonth(f.month)}, trên (nhiệt độ, độ mặn) đã chuẩn hóa.</p>
+                <p className="text-small text-muted">Tháng {fmtMonth(f.month)}, {METHOD_LABEL[f.method]}: {f.method === 'baseline' ? '(nhiệt độ, độ mặn) đã chuẩn hóa' : f.method === 'spatial' ? '(nhiệt độ, độ mặn, vĩ độ, kinh độ) có trọng số' : 'khoảng cách D trên ứng viên h bước của mạng lưới'}.</p>
               </div>
               {kd.isPending ? <Loading label="Đang tính k-distance..." /> : kd.isError ? <ErrorState error={kd.error} onRetry={() => kd.refetch()} /> : (
                 <>

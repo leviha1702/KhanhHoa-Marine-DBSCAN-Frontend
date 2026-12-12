@@ -17,7 +17,7 @@ const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string
     { to: '/app/chay', label: 'Cấu hình và chạy', icon: 'run', code: 'S05', ready: true },
     { to: '/app/lo', label: 'Chạy hàng loạt', icon: 'batch', code: 'S06', ready: true },
     { to: '/app/lan-chay', label: 'Lịch sử lần chạy', icon: 'log', code: 'S07', ready: true },
-    { to: '/app/mau-cau-hinh', label: 'Mẫu cấu hình', icon: 'template', code: 'S10' },
+    { to: '/app/mau-cau-hinh', label: 'Mẫu cấu hình', icon: 'template', code: 'S10', ready: true },
   ] },
   { title: 'Đánh giá', roles: ['researcher', 'admin'], items: [
     { to: '/app/so-sanh', label: 'So sánh phương pháp', icon: 'chart', code: 'S03', ready: true },

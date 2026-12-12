@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Badge, StatusBadge } from '../../components/Badge';
 import { Button, ButtonLink } from '../../components/Button';
@@ -11,10 +11,12 @@ import { useAuth } from '../../features/auth/AuthContext';
 import { clusterColor } from '../../features/map/colors';
 import { GridMap } from '../../features/map/GridMap';
 import { ClusterLegend } from '../../features/map/Legend';
-import { useGrid, useRunLabels } from '../../features/map/useMapData';
+import { useGrid, useRunLabels, useValues } from '../../features/map/useMapData';
 import { runApi } from '../../services/api';
 import { isAvailable } from '../../services/client';
 import { fmt, fmtDateTime, fmtInt, fmtMonth, fmtMs, fmtPct, METHOD_CODE, METHOD_LABEL, RUN_STATUS } from '../../utils/format';
+
+const TsChart = lazy(() => import('../../features/charts/TsChart'));
 
 /** Tính lại chỉ số theo yêu cầu (F5.1, POST /runs/{id}/metrics) làm ở đợt sau. */
 const CAN_RECOMPUTE = isAvailable('POST', '/runs/0/metrics');
@@ -27,10 +29,13 @@ export default function RunDetailPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const [del, setDel] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
   const run = useQuery({ queryKey: ['run', id], queryFn: () => runApi.get(id), refetchInterval: (q) => (q.state.data && ['queued', 'running'].includes(q.state.data.status) ? 1000 : false) });
   const done = run.data?.status === 'done';
   const labels = useRunLabels(done ? id : null);
   const grid = useGrid(run.data?.region_id ?? null);
+  // F6.9: giá trị T, S cùng thứ tự ô với nhãn (lưới công khai của vùng)
+  const values = useValues(done ? run.data?.region_id ?? null : null, done ? run.data?.month ?? null : null);
   const colors = useMemo(() => labels.data?.labels.map(clusterColor) ?? null, [labels.data]);
   const remove = useMutation({
     mutationFn: () => runApi.remove(id),
@@ -70,7 +75,7 @@ export default function RunDetailPage() {
         <section className="panel" aria-label="Bản đồ cụm" style={{ padding: 0 }}>
           <div className="map-box" style={{ height: 460 }}>
             {!done ? <div className="map-state"><div style={{ padding: 16 }}><p className="text-muted">Bản đồ cụm hiển thị khi lần chạy hoàn thành.</p></div></div>
-              : grid.data && colors ? <GridMap grid={grid.data} colors={colors} label={`Bản đồ cụm lần chạy ${r.id}`} /> : labels.isError ? <ErrorState error={labels.error} /> : <Loading />}
+              : grid.data && colors ? <GridMap grid={grid.data} colors={colors} selected={selected} onSelect={setSelected} label={`Bản đồ cụm lần chạy ${r.id}`} /> : labels.isError ? <ErrorState error={labels.error} /> : <Loading />}
           </div>
           {labels.data && <div style={{ padding: 12, background: 'var(--color-map-bg)', color: '#fff' }}><ClusterLegend labels={[...new Set(labels.data.labels)].sort((a, b) => a - b)} /></div>}
         </section>
@@ -87,6 +92,13 @@ export default function RunDetailPage() {
           )}
         </section>
       </div>
+      {labels.data && values.data && (
+        <figure className="panel" style={{ margin: '16px 0 0' }} aria-label="Biểu đồ T-S">
+          <figcaption className="panel-title"><h3 style={{ fontSize: 16 }}>Biểu đồ T-S <span className="text-muted mono" style={{ fontSize: 13 }}>F6.9</span></h3>
+            <span className="text-small text-muted">Mỗi điểm là một ô; bấm một điểm để làm nổi ô trên bản đồ.</span></figcaption>
+          <Suspense fallback={<Loading />}><div style={{ height: 320 }}><TsChart values={values.data} labels={labels.data.labels} selected={selected} onSelect={setSelected} /></div></Suspense>
+        </figure>
+      )}
       <ConfirmDialog open={del} title={`Xóa lần chạy #${r.id}?`} message="Nhãn cụm và chỉ số của lần chạy này sẽ bị xóa. Không hoàn tác được." confirmLabel="Xóa" danger loading={remove.isPending} onConfirm={() => remove.mutate()} onClose={() => setDel(false)} />
     </div>
   );
