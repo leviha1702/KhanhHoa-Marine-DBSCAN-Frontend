@@ -36,7 +36,7 @@ const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string
     { to: '/app/lan-chay', label: 'Lần chạy (xem)', icon: 'log', code: 'S07', ready: true },
     { to: '/app/quan-tri/tai-khoan', label: 'Tài khoản', icon: 'users', code: 'S15', ready: true },
     { to: '/app/quan-tri/nhat-ky', label: 'Nhật ký hệ thống', icon: 'shield', code: 'S16', ready: true },
-    { to: '/app/quan-tri/phan-hoi', label: 'Phản hồi', icon: 'message', code: 'S17' },
+    { to: '/app/quan-tri/phan-hoi', label: 'Phản hồi', icon: 'message', code: 'S17', ready: true },
   ] },
 ];
 

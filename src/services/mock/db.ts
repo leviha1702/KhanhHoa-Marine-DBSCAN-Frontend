@@ -91,7 +91,7 @@ async function seed(): Promise<MockDb> {
     feedbacks: [
       { id: 1, user_id: null, user_name: null, handled_by: null, type: 'bug', content: 'Thanh trượt tháng khó kéo trên điện thoại, hay bị cuộn cả trang.', page: '/', image_path: null, status: 'new', created_at: '2026-12-03T20:15:00+07:00' },
       { id: 2, user_id: RESEARCHER_ID, user_name: 'Nguyễn Minh An', handled_by: 1, type: 'idea', content: 'Nên cho xuất bảng so sánh ra Excel theo từng mùa gió.', page: '/so-sanh', image_path: null, status: 'in_progress', created_at: '2026-12-02T11:00:00+07:00' },
-      { id: 3, user_id: null, user_name: null, handled_by: 1, type: 'data', content: 'Tháng 12/2024 chưa có bản đồ cụm công khai.', page: '/', image_path: 'feedback/2026-12-01-anh-chup.png', status: 'done', created_at: '2026-12-01T19:40:00+07:00' },
+      { id: 3, user_id: null, user_name: null, handled_by: 1, type: 'question', content: 'Tháng 12/2024 chưa có bản đồ cụm công khai.', page: '/', image_path: 'feedback/2026-12-01-anh-chup.png', status: 'done', created_at: '2026-12-01T19:40:00+07:00' },
     ],
     auditLogs: [
       { id: 1, user_id: 1, user_name: 'Trần Thu Hà', action: 'auth.login', target_type: 'user', target_id: 1, created_at: '2026-11-28T09:58:00+07:00' },

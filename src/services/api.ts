@@ -36,7 +36,16 @@ export const publicApi = {
   clusters: (regionId: number, month: string, method: Method) => api.get<ClusterResult>(`/public/regions/${regionId}/clusters${qs({ month, method })}`),
   cell: (regionId: number, cellId: number, month: string) => api.get<CellDetail>(`/public/regions/${regionId}/cells/${cellId}${qs({ month })}`),
   comparison: (regionId: number, from: string, to: string) => api.get<Comparison>(`/public/regions/${regionId}/comparison${qs({ from, to })}`),
-  sendFeedback: (b: { type: Feedback['type']; content: string; page: string; image_name?: string }) => api.post<Feedback>('/feedbacks', b),
+  /** F1.8: multipart, tối đa 3 ảnh; không cần đăng nhập. */
+  sendFeedback: (b: { type: Feedback['type']; content: string; page: string; email?: string; images: File[] }) => {
+    const f = new FormData();
+    f.append('type', b.type);
+    f.append('content', b.content);
+    f.append('page', b.page);
+    if (b.email) f.append('email', b.email);
+    b.images.forEach((img) => f.append('images[]', img));
+    return api.post<{ id: number; status: Feedback['status'] }>('/feedbacks', f);
+  },
 };
 
 export const dataApi = {
@@ -106,8 +115,10 @@ export const adminApi = {
   updateUser: (id: number, b: Partial<User> & { unlock?: boolean }) => api.patch<User>(`/users/${id}`, b),
   resetPassword: (id: number) => api.post<{ temporary_password: string }>(`/users/${id}/reset-password`),
   auditLogs: (f: { action: string; user_id: string; from: string; to: string }, page: number) => api.get<Page<AuditLog>>(`/audit-logs${qs({ ...f, page })}`),
-  feedbacks: (status: string, page: number) => api.get<Page<Feedback>>(`/feedbacks${qs({ status, page })}`),
-  updateFeedback: (id: number, b: Partial<Feedback>) => api.patch<Feedback>(`/feedbacks/${id}`, b),
+  feedbacks: (f: { type: string; status: string; from: string; to: string }, page: number) => api.get<Page<Feedback>>(`/feedbacks${qs({ ...f, page })}`),
+  updateFeedback: (id: number, b: Partial<Pick<Feedback, 'type' | 'status' | 'note' | 'in_roadmap'>>) => api.patch<Feedback>(`/feedbacks/${id}`, b),
+  /** Ảnh thứ n (1-3), cùng origin nên gửi kèm cookie phiên quản trị. */
+  feedbackImageUrl: (id: number, n: number) => `${import.meta.env.VITE_API_BASE_URL ?? '/api/v1'}/feedbacks/${id}/images/${n}`,
 };
 
 export const notificationApi = {

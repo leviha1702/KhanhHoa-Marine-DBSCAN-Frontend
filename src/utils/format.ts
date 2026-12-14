@@ -30,7 +30,7 @@ export const FEEDBACK_STATUS: Record<Feedback['status'], { label: string; tone: 
   done: { label: 'Đã xử lý', tone: 'success' },
   rejected: { label: 'Từ chối', tone: 'neutral' },
 };
-export const FEEDBACK_TYPE: Record<Feedback['type'], string> = { bug: 'Báo lỗi', idea: 'Góp ý', data: 'Dữ liệu' };
+export const FEEDBACK_TYPE: Record<Feedback['type'], string> = { bug: 'Báo lỗi', idea: 'Góp ý', question: 'Câu hỏi' };
 
 const nf = (d: number) => new Intl.NumberFormat('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const fmt = (v: number | null | undefined, digits = 2) => (v == null || Number.isNaN(v) ? '-' : nf(digits).format(v));

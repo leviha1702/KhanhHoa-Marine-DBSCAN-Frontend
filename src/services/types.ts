@@ -198,11 +198,20 @@ export interface Feedback {
   id: number;
   user_id: number | null;
   user_name: string | null;
+  /** Email liên hệ (người xem tự nhập, hoặc email tài khoản). */
+  email?: string | null;
   handled_by: number | null;
-  type: 'bug' | 'idea' | 'data';
+  handled_by_name?: string | null;
+  handled_at?: string | null;
+  type: 'bug' | 'idea' | 'question';
   content: string;
-  page: string;
-  image_path: string | null;
+  page: string | null;
+  user_agent?: string | null;
+  note?: string | null;
+  in_roadmap?: boolean;
+  /** Số ảnh đính kèm (0-3); ảnh tải qua feedbackImageUrl. */
+  image_count?: number;
+  image_path?: string | null;
   status: 'new' | 'in_progress' | 'done' | 'rejected';
   created_at: string;
 }

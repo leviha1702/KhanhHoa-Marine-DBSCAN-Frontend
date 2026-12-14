@@ -84,7 +84,8 @@ function CurrentsLayer({ grid, currents }: { grid: Grid; currents: MonthValues }
     };
     draw();
     map.on('zoomend', draw);
-    return () => { map.off('zoomend', draw); group.remove(); };
+    // Gỡ cả renderer: Leaflet giữ canvas của renderer trên bản đồ sau khi gỡ hết lớp, bật tắt nhiều lần sẽ dồn canvas rỗng.
+    return () => { map.off('zoomend', draw); group.remove(); if (map.hasLayer(renderer)) map.removeLayer(renderer); };
   }, [grid, currents, map]);
   return null;
 }

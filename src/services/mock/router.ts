@@ -181,9 +181,10 @@ function comparison(runs: MockRun[], from: string, to: string) {
   return { rows: scenario() === 'empty' ? [] : rows.filter((r) => r.months > 0), series: scenario() === 'empty' ? [] : series };
 }
 on('GET', '/public/regions/:id/comparison', null, ({ db, p, q }) => comparison(db.runs.filter((r) => r.region_id === Number(p[0]) && r.is_published && r.batch_id === 1), q.get('from') ?? '2020-01', q.get('to') ?? '2024-12'));
-on('POST', '/feedbacks', null, ({ db, body, me }) => {
+on('POST', '/feedbacks', null, ({ db, body: raw, me }) => {
+  const body = raw instanceof FormData ? { ...Object.fromEntries(raw), images: raw.getAll('images[]') } : raw;
   if (!String(body.content ?? '').trim()) throw apiError(422, 'Vui lòng nhập nội dung phản hồi.', { content: ['Bắt buộc.'] });
-  const fb = { id: nextId(db, 'feedbacks'), user_id: me?.id ?? null, user_name: me?.name ?? null, handled_by: null, type: body.type ?? 'bug', content: body.content, page: body.page ?? '/', image_path: body.image_name ? `feedback/${body.image_name}` : null, status: 'new' as const, created_at: now() };
+  const fb = { id: nextId(db, 'feedbacks'), user_id: me?.id ?? null, user_name: me?.name ?? null, handled_by: null, type: body.type ?? 'bug', content: body.content, page: body.page ?? '/', email: body.email ?? me?.email ?? null, image_count: body.images?.length ?? 0, image_path: body.images?.length ? 'feedback/mau' : null, status: 'new' as const, created_at: now() };
   db.feedbacks.unshift(fb);
   db.notifications.unshift({ id: nextId(db, 'notifications'), user_id: 1, type: 'feedback_new', title: `Phản hồi mới: ${String(body.content).slice(0, 60)}`, link: '/app/quan-tri/phan-hoi', read_at: null, created_at: now() });
   save();
@@ -445,11 +446,12 @@ on('GET', '/audit-logs', A, ({ db, q }) => {
 on('GET', '/feedbacks', A, ({ db, q }) => {
   let rows = db.feedbacks;
   if (q.get('status')) rows = rows.filter((f) => f.status === q.get('status'));
+  if (q.get('type')) rows = rows.filter((f) => f.type === q.get('type'));
   return paginate(scenario() === 'empty' ? [] : rows, q);
 });
 on('PATCH', '/feedbacks/:id', A, ({ db, p, body, me }) => {
   const f = find(db.feedbacks, p[0], 'phản hồi');
-  Object.assign(f, { status: body.status ?? f.status, type: body.type ?? f.type, handled_by: me!.id });
+  Object.assign(f, { status: body.status ?? f.status, type: body.type ?? f.type, note: body.note !== undefined ? body.note : f.note, in_roadmap: body.in_roadmap ?? f.in_roadmap, handled_by: me!.id, handled_by_name: me!.name });
   if (f.user_id && (f.status === 'done' || f.status === 'rejected')) db.notifications.unshift({ id: nextId(db, 'notifications'), user_id: f.user_id, type: 'feedback_handled', title: `Phản hồi #${f.id} đã được xử lý`, link: '/app/thong-bao', read_at: null, created_at: now() });
   audit(db, me!.id, 'feedback.update', 'feedback', f.id); save();
   return f;
