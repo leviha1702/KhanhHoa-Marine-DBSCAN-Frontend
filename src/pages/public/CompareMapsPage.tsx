@@ -41,6 +41,8 @@ function Pane({ grid, regionId, months, side, onChange, onReady, label }: { grid
           <span>Davies-Bouldin: <b className="num">{fmt(run.davies_bouldin, 3)}</b></span>
           <span>Nhiễu: <b className="num">{fmtPct(run.noise_ratio)}</b></span>
           <span>Mảnh không gian: <b className="num">{fmt(run.spatial_fragments, 2)}</b></span>
+          <span>Lệch trong cụm: <b className="num">{fmt(run.within_cluster_sd, 2)}</b></span>
+          <span>Cụm lớn nhất: <b className="num">{fmtPct(run.largest_cluster_ratio)}</b></span>
         </> : clusters.isPending ? <span>Đang tải chỉ số...</span> : <span className="text-muted">Không có chỉ số.</span>}
       </div>
     </section>

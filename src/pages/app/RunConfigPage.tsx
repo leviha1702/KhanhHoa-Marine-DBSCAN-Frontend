@@ -9,7 +9,7 @@ import { PageHeader } from '../../components/Page';
 import { Alert, ErrorState, Loading } from '../../components/States';
 import { useToast } from '../../components/Toast';
 import { RegionGate } from '../../features/region/RegionGate';
-import { dataApi, runApi, templateApi, type RunInput } from '../../services/api';
+import { dataApi, DEFAULT_DELTA, runApi, templateApi, type RunInput } from '../../services/api';
 import { isAvailable } from '../../services/client';
 import type { ApiError, Method } from '../../services/types';
 import { fmt, fmtMonth, fmtMs, fmtPct, METHOD_CODE, METHOD_LABEL, RUN_STATUS } from '../../utils/format';
@@ -19,11 +19,11 @@ const METHODS: Method[] = ['baseline', 'spatial', 'network', 'network_adaptive']
 /** Mẫu cấu hình (F4.9) và gợi ý k-distance (F4.2) làm ở Đ9: ẩn/khóa khi chưa có API thật. */
 const CAN_TEMPLATES = isAvailable('GET', '/config-templates');
 const CAN_KDIST = isAvailable('GET', '/dataset-versions/0/k-distance');
-const DEFAULTS: Record<Method, Pick<RunInput, 'eps' | 'min_pts' | 'w_t' | 'w_s' | 'w_x'>> = {
-  baseline: { eps: 0.3, min_pts: 8, w_t: 1, w_s: 1, w_x: 0 },
-  spatial: { eps: 0.35, min_pts: 10, w_t: 1, w_s: 1, w_x: 0.5 },
-  network: { eps: 0.25, min_pts: 5, w_t: 1, w_s: 1, w_x: 0 },
-  network_adaptive: { eps: 0.22, min_pts: 5, w_t: 1, w_s: 1, w_x: 0 },
+const DEFAULTS: Record<Method, Pick<RunInput, 'eps' | 'min_pts' | 'w_t' | 'w_s' | 'w_x' | 'delta'>> = {
+  baseline: { eps: 0.3, min_pts: 8, w_t: 1, w_s: 1, w_x: 0, delta: null },
+  spatial: { eps: 0.35, min_pts: 10, w_t: 1, w_s: 1, w_x: 0.5, delta: null },
+  network: { eps: 0.25, min_pts: 5, w_t: 1, w_s: 1, w_x: 0, delta: DEFAULT_DELTA },
+  network_adaptive: { eps: 0.22, min_pts: 5, w_t: 1, w_s: 1, w_x: 0, delta: DEFAULT_DELTA },
 };
 
 /** S05 - F4.1 cấu hình, F4.2 gợi ý tham số, F4.3-F4.5 chạy (qua hàng đợi). */
@@ -53,8 +53,8 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
   const fromRun = Number(sp.get('tu-lan-chay')) || null;
   const fromTpl = Number(sp.get('mau')) || null;
   const source = useQuery({ queryKey: ['run', fromRun], queryFn: () => runApi.get(fromRun!), enabled: fromRun != null });
-  useEffect(() => { if (source.data) { const r = source.data; setF({ dataset_version_id: r.dataset_version_id, method: r.method, month: r.month, eps: r.eps, min_pts: r.min_pts, w_t: r.w_t, w_s: r.w_s, w_x: r.w_x, network_id: r.network_id }); } }, [source.data]);
-  useEffect(() => { const t = templates.data?.find((x) => x.id === fromTpl); if (t) { setF((p) => ({ ...p, method: t.method, ...t.params })); setTemplateId(t.id); } }, [templates.data, fromTpl]);
+  useEffect(() => { if (source.data) { const r = source.data; setF({ dataset_version_id: r.dataset_version_id, method: r.method, month: r.month, eps: r.eps, min_pts: r.min_pts, w_t: r.w_t, w_s: r.w_s, w_x: r.w_x, network_id: r.network_id, delta: r.delta ?? null }); } }, [source.data]);
+  useEffect(() => { const t = templates.data?.find((x) => x.id === fromTpl); if (t) { setF((p) => ({ ...p, method: t.method, ...t.params, delta: t.params.delta ?? null })); setTemplateId(t.id); } }, [templates.data, fromTpl]);
 
   const active = versions.data?.find((v) => v.is_active);
   const version = versions.data?.find((v) => v.id === f.dataset_version_id) ?? active;
@@ -66,7 +66,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
   const kdMethod = { method: f.method, w_t: f.w_t, w_s: f.w_s, w_x: f.w_x, network_id: isNet ? f.network_id : null };
   const kd = useQuery({ queryKey: ['kdist', f.dataset_version_id, f.month, k, kdMethod], queryFn: () => dataApi.kDistance(f.dataset_version_id, f.month, k, kdMethod), enabled: showK && (!isNet || f.network_id != null) });
   const create = useMutation({
-    mutationFn: () => runApi.create({ ...f, network_id: isNet ? f.network_id : null, template_id: templateId }),
+    mutationFn: () => runApi.create({ ...f, network_id: isNet ? f.network_id : null, delta: isNet ? f.delta ?? null : null, template_id: templateId }),
     onSuccess: (r) => {
       setRunId(r.id); qc.invalidateQueries({ queryKey: ['runs'] });
       toast(r.reused
@@ -75,7 +75,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
     },
   });
   const saveTpl = useMutation({
-    mutationFn: () => templateApi.create({ name: tplName, method: f.method, params: { eps: f.eps, min_pts: f.min_pts, w_t: f.w_t, w_s: f.w_s, w_x: f.w_x, network_id: isNet ? f.network_id : null } }),
+    mutationFn: () => templateApi.create({ name: tplName, method: f.method, params: { eps: f.eps, min_pts: f.min_pts, w_t: f.w_t, w_s: f.w_s, w_x: f.w_x, network_id: isNet ? f.network_id : null, delta: isNet ? f.delta ?? null : null } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['templates'] }); setSaveOpen(false); setTplName(''); toast({ tone: 'success', title: 'Đã lưu mẫu cấu hình' }); },
   });
   const run = useQuery({ queryKey: ['run', runId], queryFn: () => runApi.get(runId!), enabled: runId != null, refetchInterval: (q) => (q.state.data && ['queued', 'running'].includes(q.state.data.status) ? 1000 : false) });
@@ -94,7 +94,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
       <div className="grid-2" style={{ marginTop: 16, alignItems: 'start' }}>
         <form className="panel stack" onSubmit={submit} noValidate aria-label="Cấu hình lần chạy">
           <div className="panel-title"><h3>Cấu hình</h3>
-            {CAN_TEMPLATES && <SelectField label="Dùng mẫu" className="hide-sm" value="" onChange={(e) => { const t = templates.data?.find((x) => x.id === Number(e.target.value)); if (t) { setF((p) => ({ ...p, method: t.method, ...t.params, network_id: t.params.network_id ?? p.network_id })); setTemplateId(t.id); } }}>
+            {CAN_TEMPLATES && <SelectField label="Dùng mẫu" className="hide-sm" value="" onChange={(e) => { const t = templates.data?.find((x) => x.id === Number(e.target.value)); if (t) { setF((p) => ({ ...p, method: t.method, ...t.params, network_id: t.params.network_id ?? p.network_id, delta: t.params.delta ?? null })); setTemplateId(t.id); } }}>
               <option value="">{templates.isPending ? 'Đang tải...' : templates.data?.length ? 'Chọn mẫu cấu hình' : 'Chưa có mẫu'}</option>
               {templates.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </SelectField>}
@@ -130,6 +130,11 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
             <TextField label="Trọng số độ mặn" type="number" step="0.1" min="0" value={f.w_s} onChange={(e) => set('w_s', Number(e.target.value))} error={errs.w_s} />
             <TextField label="Trọng số không gian" type="number" step="0.1" min="0" value={f.w_x} onChange={(e) => set('w_x', Number(e.target.value))} error={errs.w_x} disabled={f.method === 'baseline'} hint={f.method === 'baseline' ? 'Không dùng cho DBSCAN nền' : undefined} />
           </div>
+          {isNet && (
+            <TextField label="Ngưỡng đồng nhất cụm Δ" type="number" step="0.05" min="0" value={f.delta ?? ''} placeholder="Bỏ trống = không dùng"
+              onChange={(e) => set('delta', e.target.value === '' ? null : Number(e.target.value))} error={errs.delta}
+              hint={`Một ô chỉ vào cụm khi nhiệt độ, độ mặn (chuẩn hóa) lệch trung bình cụm không quá Δ; cụm kề nhau có trung bình gần nhau được gộp. Chống việc cả vùng biển nối thành 1 cụm. Gợi ý ${fmt(DEFAULT_DELTA, 1)}.`} />
+          )}
           {create.isError && !Object.keys(errs).length && <Alert tone="danger">{(create.error as Error).message}</Alert>}
           <div className="row">
             <Button type="submit" icon="run" loading={create.isPending} disabled={isNet && !readyNets.length}>Chạy</Button>
@@ -151,6 +156,8 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
                     <dt>Silhouette</dt><dd>{fmt(run.data!.silhouette, 3)}</dd>
                     <dt>Davies-Bouldin</dt><dd>{fmt(run.data!.davies_bouldin, 3)}</dd>
                     <dt>Số mảnh không gian</dt><dd>{fmt(run.data!.spatial_fragments, 2)}</dd>
+                    <dt>Độ lệch trong cụm</dt><dd>{fmt(run.data!.within_cluster_sd, 2)}</dd>
+                    <dt>Cụm lớn nhất</dt><dd>{fmtPct(run.data!.largest_cluster_ratio)}</dd>
                     <dt>Thời gian chạy</dt><dd>{fmtMs(run.data!.runtime_ms)}</dd>
                   </dl>
                   <div className="row" style={{ marginTop: 12 }}><ButtonLink to={`/app/lan-chay/${runId}`}>Xem bản đồ cụm</ButtonLink></div>
@@ -196,7 +203,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
         actions={<><Button variant="secondary" onClick={() => setSaveOpen(false)}>Hủy</Button><Button type="submit" form="tpl-form" loading={saveTpl.isPending}>Lưu mẫu</Button></>}>
         <form id="tpl-form" className="stack" onSubmit={(e) => { e.preventDefault(); saveTpl.mutate(); }} noValidate>
           <TextField label="Tên mẫu" required value={tplName} onChange={(e) => setTplName(e.target.value)} error={(saveTpl.error as ApiError | null)?.errors?.name ?? (saveTpl.error as ApiError | null)?.message} data-autofocus />
-          <p className="text-small text-muted">{METHOD_LABEL[f.method]} · ε = {f.eps} · MinPts = {f.min_pts} · trọng số {f.w_t}/{f.w_s}/{f.w_x}</p>
+          <p className="text-small text-muted">{METHOD_LABEL[f.method]} · ε = {f.eps} · MinPts = {f.min_pts} · trọng số {f.w_t}/{f.w_s}/{f.w_x}{isNet && f.delta != null ? ` · Δ = ${f.delta}` : ''}</p>
         </form>
       </Modal>
     </div>

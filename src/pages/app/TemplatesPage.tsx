@@ -38,7 +38,7 @@ export default function TemplatesPage() {
             <thead><tr><th>Tên</th><th>Thuật toán</th><th className="num">ε</th><th className="num">MinPts</th><th className="num">Trọng số T/S/KG</th><th className="num">Số lần dùng</th><th>Tạo lúc</th><th className="actions"><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>{d.map((t) => (
               <tr key={t.id}>
-                <td>{t.name}</td><td>{METHOD_LABEL[t.method]}</td><td className="num">{fmt(t.params.eps)}</td><td className="num">{t.params.min_pts}</td>
+                <td>{t.name}</td><td>{METHOD_LABEL[t.method]}{t.params.delta != null && <span className="text-small text-muted"> · Δ {fmt(t.params.delta, 2)}</span>}</td><td className="num">{fmt(t.params.eps)}</td><td className="num">{t.params.min_pts}</td>
                 <td className="num">{t.params.w_t}/{t.params.w_s}/{t.params.w_x}</td><td className="num">{t.use_count}</td><td className="text-small">{fmtDateTime(t.created_at)}</td>
                 <td className="actions">
                   <ButtonLink compact to={`/app/chay?mau=${t.id}`}>Dùng mẫu</ButtonLink>{' '}

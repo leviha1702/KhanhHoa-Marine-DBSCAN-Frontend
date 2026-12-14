@@ -5,7 +5,7 @@ import type { Comparison, Method } from '../../services/types';
 import { fmtMonth, MAIN_METHODS, METHOD_LABEL } from '../../utils/format';
 import { baseOptions, METHOD_COLOR } from './setup';
 
-export type MetricKey = 'silhouette' | 'davies_bouldin' | 'noise_ratio' | 'n_clusters' | 'spatial_fragments' | 'runtime_ms';
+export type MetricKey = 'silhouette' | 'davies_bouldin' | 'noise_ratio' | 'n_clusters' | 'spatial_fragments' | 'within_cluster_sd' | 'largest_cluster_ratio' | 'runtime_ms';
 
 /** F5.3 biểu đồ đường theo tháng (mỗi phương pháp một đường) và cột giá trị trung bình. */
 export default function ComparisonCharts({ data, metric, metricLabel }: { data: Comparison; metric: MetricKey; metricLabel: string }) {

@@ -70,9 +70,11 @@ export default function RunDetailPage() {
         <Stat label="Davies-Bouldin (thấp hơn tốt hơn)" value={fmt(r.davies_bouldin, 3)} />
         <Stat label="Tỷ lệ nhiễu" value={fmtPct(r.noise_ratio)} />
         <Stat label="Số mảnh không gian / cụm" value={fmt(r.spatial_fragments, 2)} hint="1 = mỗi cụm liền một khối" />
+        <Stat label="Độ lệch trong cụm (thấp hơn tốt hơn)" value={fmt(r.within_cluster_sd, 2)} hint="Độ lệch chuẩn nhiệt độ, độ mặn (chuẩn hóa) quanh tâm cụm" />
+        <Stat label="Cụm lớn nhất" value={fmtPct(r.largest_cluster_ratio)} hint="Gần 100% = gần như cả vùng là một cụm" />
         <Stat label="ARI với tháng trước" value={fmt(r.ari_prev_month, 3)} />
         <Stat label="Thời gian chạy" value={fmtMs(r.runtime_ms)} />
-        <Stat label="Tham số" value={<span style={{ fontSize: 14 }}>ε {fmt(r.eps)} · MinPts {r.min_pts}</span>} hint={`Trọng số T/S/không gian: ${r.w_t}/${r.w_s}/${r.w_x}${r.network_id ? ` · mạng #${r.network_id}` : ''}`} />
+        <Stat label="Tham số" value={<span style={{ fontSize: 14 }}>ε {fmt(r.eps)} · MinPts {r.min_pts}{r.delta != null ? ` · Δ ${fmt(r.delta, 2)}` : ''}</span>} hint={`Trọng số T/S/không gian: ${r.w_t}/${r.w_s}/${r.w_x}${r.network_id ? ` · mạng #${r.network_id}` : ''}`} />
       </div>
       <div className="grid-2 grid-main-side" style={{ alignItems: 'start' }}>
         <section className="panel" aria-label="Bản đồ cụm" style={{ padding: 0, position: 'relative' }} ref={mapRef}>

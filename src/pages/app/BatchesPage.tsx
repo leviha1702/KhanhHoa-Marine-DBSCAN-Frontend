@@ -9,7 +9,7 @@ import { Alert, Empty, QueryState, SkeletonRows } from '../../components/States'
 import { useToast } from '../../components/Toast';
 import { useMonths } from '../../features/map/useMapData';
 import { RegionGate } from '../../features/region/RegionGate';
-import { batchApi, dataApi } from '../../services/api';
+import { batchApi, dataApi, DEFAULT_DELTA } from '../../services/api';
 import type { ApiError, Method } from '../../services/types';
 import { BATCH_STATUS, fmtDateTime, fmtMonth, MAIN_METHODS, METHOD_LABEL } from '../../utils/format';
 
@@ -30,6 +30,7 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
   const [minPts, setMinPts] = useState(6);
   const [wx, setWx] = useState(0.5);
   const [wxNet, setWxNet] = useState(0);
+  const [delta, setDelta] = useState<number | null>(DEFAULT_DELTA);
   const [networkId, setNetworkId] = useState<number | null>(null);
   const networks = useQuery({ queryKey: ['networks', regionId], queryFn: () => dataApi.networks(regionId) });
   const readyNets = (networks.data ?? []).filter((x) => x.status === 'ready');
@@ -41,7 +42,7 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
     refetchInterval: (q) => (q.state.data?.data.some((b) => b.status === 'running' || b.status === 'queued') ? 1000 : false),
   });
   const create = useMutation({
-    mutationFn: () => batchApi.create({ dataset_version_id: versionId, methods, month_from: from, month_to: to, eps, min_pts: minPts, w_t: 1, w_s: 1, w_x: wx, w_x_network: wxNet, network_id: usesNet ? netId : null }),
+    mutationFn: () => batchApi.create({ dataset_version_id: versionId, methods, month_from: from, month_to: to, eps, min_pts: minPts, w_t: 1, w_s: 1, w_x: wx, w_x_network: wxNet, network_id: usesNet ? netId : null, delta: usesNet ? delta : null }),
     onSuccess: (b) => { qc.invalidateQueries({ queryKey: ['batches'] }); toast({ tone: 'info', title: `Đã tạo lô #${b.id}: ${b.total_runs} lần chạy`, text: 'Lô chạy trên hàng đợi riêng; bạn sẽ nhận thông báo khi xong.' }); },
   });
   const cancel = useMutation({
@@ -77,6 +78,8 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
           {usesNet && (readyNets.length
             ? <SelectField label="Mạng lưới" value={netId ?? ''} onChange={(e) => setNetworkId(Number(e.target.value))} error={err?.errors?.network_id}>{readyNets.map((x) => <option key={x.id} value={x.id}>Mạng #{x.id}: h = {x.h}, {x.connectivity} hướng</option>)}</SelectField>
             : <Alert tone="warning">Vùng chưa có mạng lưới sẵn sàng (F3) nên chưa chạy được DBSCAN cải tiến.</Alert>)}
+          {usesNet && <TextField label="Ngưỡng đồng nhất cụm Δ (DBSCAN cải tiến)" type="number" step="0.05" min="0" value={delta ?? ''} placeholder="Bỏ trống = không dùng"
+            onChange={(e) => setDelta(e.target.value === '' ? null : Number(e.target.value))} error={err?.errors?.delta} hint="Bỏ trống để so với bản không có Δ" />}
         </div>
         {err && !err.errors && <Alert tone={err.status === 409 ? 'warning' : 'danger'}>{err.message}</Alert>}
         <div className="row"><Button type="submit" icon="batch" loading={create.isPending} disabled={!n || from > to || (usesNet && !readyNets.length)}>Tạo lô {n ? `(${n} lần chạy)` : ''}</Button></div>

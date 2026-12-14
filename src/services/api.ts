@@ -15,7 +15,9 @@ const qs = (o: Record<string, string | number | boolean | undefined | null>) => 
 export interface CellDetail { id: number; row: number; col: number; lat: number; lon: number; month: string; t: number; s: number; u: number; v: number; speed: number; labels: Partial<Record<Method, number | null>> }
 export interface Observation { cell_id: number; row: number; col: number; lat: number; lon: number; t: number; s: number; u: number | null; v: number | null }
 /** template_id: lần chạy dùng mẫu cấu hình (F4.9) để đếm số lần dùng; lần chạy vẫn lưu bản sao tham số. */
-export interface RunInput { dataset_version_id: number; method: Method; month: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; network_id?: number | null; template_id?: number | null }
+/** Δ mặc định cho DBSCAN cải tiến (F4.5): thử trên dữ liệu Khánh Hòa 2020-2024, cụm lớn nhất giảm từ ~100% xuống 13-45% số ô. */
+export const DEFAULT_DELTA = 0.4;
+export interface RunInput { dataset_version_id: number; method: Method; month: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; network_id?: number | null; template_id?: number | null; delta?: number | null }
 
 export const authApi = {
   login: (email: string, password: string) => api.post<Me>('/auth/login', { email, password }),
@@ -87,7 +89,7 @@ export const batchApi = {
   list: (page = 1) => api.get<Page<RunBatch>>(`/batches${qs({ page })}`),
   get: (id: number) => api.get<RunBatch>(`/batches/${id}`),
   /** w_x: trọng số tọa độ cho DBSCAN có không gian; w_x_network: trọng số khoảng cách cho DBSCAN cải tiến (mặc định 0). */
-  create: (b: { dataset_version_id: number; methods: Method[]; month_from: string; month_to: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number; network_id?: number | null }) => api.post<RunBatch>('/batches', b),
+  create: (b: { dataset_version_id: number; methods: Method[]; month_from: string; month_to: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number; network_id?: number | null; delta?: number | null }) => api.post<RunBatch>('/batches', b),
   cancel: (id: number) => api.post<RunBatch>(`/batches/${id}/cancel`),
 };
 

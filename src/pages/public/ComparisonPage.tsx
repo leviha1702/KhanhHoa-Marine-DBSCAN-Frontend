@@ -14,9 +14,16 @@ import { fmt, fmtMonth, fmtMs, fmtPct, METHOD_LABEL } from '../../utils/format';
 
 const Charts = lazy(() => import('../../features/charts/ComparisonCharts'));
 
+/**
+ * Bộ tiêu chí so sánh chốt 2026-12-14 (đọc cùng nhau, không chọn một chỉ số sau khi thấy kết quả).
+ * Silhouette, Davies-Bouldin chỉ đo trên nhiệt độ, độ mặn nên thiên về phương pháp không ràng buộc không gian;
+ * độ lệch trong cụm và cụm lớn nhất cho thấy khi một phương pháp gộp gần như cả vùng thành một cụm.
+ */
 const METRICS: { key: MetricKey; label: string; better: 'high' | 'low' | 'one' | null; fmt: (v: number | null) => string }[] = [
   { key: 'silhouette', label: 'Silhouette', better: 'high', fmt: (v) => fmt(v, 3) },
   { key: 'davies_bouldin', label: 'Davies-Bouldin', better: 'low', fmt: (v) => fmt(v, 3) },
+  { key: 'within_cluster_sd', label: 'Độ lệch trong cụm', better: 'low', fmt: (v) => fmt(v, 2) },
+  { key: 'largest_cluster_ratio', label: 'Cụm lớn nhất (% số ô)', better: null, fmt: (v) => fmtPct(v) },
   { key: 'noise_ratio', label: 'Tỷ lệ nhiễu', better: 'low', fmt: (v) => fmtPct(v) },
   { key: 'spatial_fragments', label: 'Số mảnh không gian / cụm', better: 'one', fmt: (v) => fmt(v, 2) },
   { key: 'n_clusters', label: 'Số cụm', better: null, fmt: (v) => fmt(v, 1) },
@@ -45,7 +52,7 @@ export function ComparisonView({ data }: { data: Comparison }) {
               return (
                 <tr key={m.key}>
                   <th scope="row" style={{ background: 'transparent', fontWeight: 400 }}>{m.label}{m.better && <span className="text-small text-muted"> · {BETTER_TEXT[m.better]}</span>}</th>
-                  {data.rows.map((r) => <td key={r.method} className={`num${b != null && r[m.key] === b ? ' best' : ''}`}>{m.fmt(r[m.key])}{b != null && r[m.key] === b && <span className="sr-only"> (tốt nhất)</span>}</td>)}
+                  {data.rows.map((r) => <td key={r.method} className={`num${b != null && r[m.key] === b ? ' best' : ''}`}>{m.fmt(r[m.key] ?? null)}{b != null && r[m.key] === b && <span className="sr-only"> (tốt nhất)</span>}</td>)}
                 </tr>
               );
             })}
@@ -53,6 +60,11 @@ export function ComparisonView({ data }: { data: Comparison }) {
           </tbody>
         </table>
       </div>
+      <p className="text-small text-muted text-long">
+        Đọc các chỉ số cùng nhau. Silhouette và Davies-Bouldin chỉ đo trên nhiệt độ, độ mặn nên có lợi cho phương pháp không ràng buộc không gian:
+        hai vùng nước giống nhau nhưng nằm xa nhau bị tách thành hai cụm thì bị trừ điểm. Cụm lớn nhất gần 100% nghĩa là gần như cả vùng là một cụm;
+        khi đó độ lệch trong cụm cao và Silhouette có thể không xác định. Ô trống (-) là lần chạy trước ngày 14/12/2026, chưa có chỉ số này.
+      </p>
       <Tabs label="Chỉ số trên biểu đồ" value={metric} onChange={setMetric} compact items={METRICS.map((m) => ({ id: m.key, label: m.label }))} />
       <Suspense fallback={<Loading label="Đang tải biểu đồ..." />}><Charts data={data} metric={metric} metricLabel={METRICS.find((m) => m.key === metric)!.label} /></Suspense>
     </div>
@@ -77,7 +89,7 @@ export function BatchInfo({ batch }: { batch: ComparisonBatch }) {
   const p = batch.params;
   return (
     <Alert tone="info">
-      Đang so sánh <b>{batchLabel(batch)}</b>{p ? ` · trọng số T/S ${p.w_t}/${p.w_s}, không gian ${p.w_x}, khoảng cách F4.5 ${p.w_x_network ?? 0}` : ''}
+      Đang so sánh <b>{batchLabel(batch)}</b>{p ? ` · trọng số T/S ${p.w_t}/${p.w_s}, không gian ${p.w_x}, khoảng cách F4.5 ${p.w_x_network ?? 0}, Δ ${p.delta != null ? fmt(p.delta, 2) : 'không dùng'}` : ''}
       {batch.network_id ? ` · mạng lưới #${batch.network_id}` : ''}. Chỉ số đọc từ kết quả đã lưu, không chạy lại thuật toán.
     </Alert>
   );

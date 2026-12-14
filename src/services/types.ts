@@ -75,6 +75,8 @@ export interface ImportPreview extends ImportReport {
   period_from: string | null;
   period_to: string | null;
   existing_version: { id: number; code: string; row_count: number } | null;
+  /** F2.2: có khi tệp tải lên là NetCDF (.nc), máy chủ đã chuyển sang CSV. */
+  source?: { format: 'netcdf'; file_name: string; rows: number; months: number; cells: number; dropped: number; outside: number; step: number; depth: number | null };
 }
 
 /** [id, row, col, lat, lon] */
@@ -127,12 +129,18 @@ export interface ClusteringRun {
   eps: number;
   min_pts: number;
   w_t: number; w_s: number; w_x: number;
+  /** F4.5: ngưỡng đồng nhất cụm Δ (z); null = không dùng. */
+  delta?: number | null;
   status: RunStatus;
   n_clusters: number | null;
   noise_ratio: number | null;
   silhouette: number | null;
   davies_bouldin: number | null;
   spatial_fragments: number | null;
+  /** Độ lệch chuẩn trong cụm (z), thấp hơn = đồng nhất hơn. null với lần chạy trước 2026-12-14 hoặc không có cụm. */
+  within_cluster_sd?: number | null;
+  /** Số ô của cụm lớn nhất / tổng số ô (kể cả nhiễu). */
+  largest_cluster_ratio?: number | null;
   ari_prev_month: number | null;
   runtime_ms: number | null;
   is_published: boolean;
@@ -171,7 +179,7 @@ export interface RunBatch {
   created_at: string;
   region_id?: number | null;
   network_id?: number | null;
-  params?: { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number } | null;
+  params?: { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number; delta?: number | null } | null;
 }
 
 export interface ConfigTemplate {
@@ -179,7 +187,7 @@ export interface ConfigTemplate {
   user_id: number;
   name: string;
   method: Method;
-  params: { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; network_id?: number | null };
+  params: { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; network_id?: number | null; delta?: number | null };
   created_at: string;
   use_count: number;
 }
@@ -235,6 +243,8 @@ export interface ComparisonRow {
   noise_ratio: number | null;
   n_clusters: number | null;
   spatial_fragments: number | null;
+  within_cluster_sd?: number | null;
+  largest_cluster_ratio?: number | null;
   runtime_ms: number | null;
 }
 /** Lô làm tập so sánh (F5.2-F5.4): một cấu hình cho nhiều tháng × thuật toán. */
@@ -245,7 +255,7 @@ export interface ComparisonBatch {
   methods: Method[];
   month_from: string | null;
   month_to: string | null;
-  params: { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number } | null;
+  params: { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number; delta?: number | null } | null;
   network_id: number | null;
   total_runs: number;
   done_runs: number;
