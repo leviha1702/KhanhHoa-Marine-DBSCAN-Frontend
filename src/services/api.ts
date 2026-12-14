@@ -95,16 +95,17 @@ export const evalApi = {
   comparisonBatches: (datasetVersion: number) => api.get<ComparisonBatch[]>(`/comparison/batches${qs({ dataset_version: datasetVersion })}`),
   stability: (datasetVersion: number, method: Method, from: string, to: string, batchId?: number | null) => api.get<{ month: string; ari: number | null; run_id: number }[]>(`/stability${qs({ dataset_version: datasetVersion, method, from, to, batch_id: batchId })}`),
   reports: (page = 1) => api.get<Page<Report>>(`/reports${qs({ page })}`),
-  createReport: (b: { region_id: number; name: string; format: Report['format']; sections: string[]; from: string; to: string }) => api.post<Report>('/reports', b),
-  downloadReport: (id: number) => api.get<{ filename: string; mime: string; content: string }>(`/reports/${id}/download`),
+  createReport: (b: { region_id: number; name: string; format: Report['format']; sections: string[]; from: string; to: string; batch_id: number | null }) => api.post<Report>('/reports', b),
+  downloadReport: (id: number) => api.get<{ filename: string; mime: string; encoding?: 'base64'; content: string }>(`/reports/${id}/download`),
 };
 
 export const adminApi = {
   users: (search: string, page: number) => api.get<Page<User>>(`/users${qs({ search, page })}`),
+  userOptions: () => api.get<Page<User>>('/users?per_page=100'),
   createUser: (b: { name: string; email: string; role: User['role'] }) => api.post<{ user: User; temporary_password: string }>('/users', b),
   updateUser: (id: number, b: Partial<User> & { unlock?: boolean }) => api.patch<User>(`/users/${id}`, b),
   resetPassword: (id: number) => api.post<{ temporary_password: string }>(`/users/${id}/reset-password`),
-  auditLogs: (action: string, page: number) => api.get<Page<AuditLog>>(`/audit-logs${qs({ action, page })}`),
+  auditLogs: (f: { action: string; user_id: string; from: string; to: string }, page: number) => api.get<Page<AuditLog>>(`/audit-logs${qs({ ...f, page })}`),
   feedbacks: (status: string, page: number) => api.get<Page<Feedback>>(`/feedbacks${qs({ status, page })}`),
   updateFeedback: (id: number, b: Partial<Feedback>) => api.patch<Feedback>(`/feedbacks/${id}`, b),
 };

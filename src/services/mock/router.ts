@@ -437,6 +437,9 @@ on('POST', '/users/:id/reset-password', A, ({ db, p, me }) => {
 on('GET', '/audit-logs', A, ({ db, q }) => {
   let rows = db.auditLogs;
   if (q.get('action')) rows = rows.filter((l) => l.action.startsWith(q.get('action')!));
+  if (q.get('user_id')) rows = rows.filter((l) => l.user_id === Number(q.get('user_id')));
+  if (q.get('from')) rows = rows.filter((l) => l.created_at.slice(0, 10) >= q.get('from')!);
+  if (q.get('to')) rows = rows.filter((l) => l.created_at.slice(0, 10) <= q.get('to')!);
   return paginate(scenario() === 'empty' ? [] : rows, q);
 });
 on('GET', '/feedbacks', A, ({ db, q }) => {

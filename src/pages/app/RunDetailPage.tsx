@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { PngButton } from '../../components/PngButton';
 import { useNavigate, useParams } from 'react-router';
 import { Badge, StatusBadge } from '../../components/Badge';
 import { Button, ButtonLink } from '../../components/Button';
@@ -30,6 +31,8 @@ export default function RunDetailPage() {
   const toast = useToast();
   const [del, setDel] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
+  const mapRef = useRef<HTMLElement>(null);
+  const tsRef = useRef<HTMLElement>(null);
   const run = useQuery({ queryKey: ['run', id], queryFn: () => runApi.get(id), refetchInterval: (q) => (q.state.data && ['queued', 'running'].includes(q.state.data.status) ? 1000 : false) });
   const done = run.data?.status === 'done';
   const labels = useRunLabels(done ? id : null);
@@ -72,7 +75,8 @@ export default function RunDetailPage() {
         <Stat label="Tham số" value={<span style={{ fontSize: 14 }}>ε {fmt(r.eps)} · MinPts {r.min_pts}</span>} hint={`Trọng số T/S/không gian: ${r.w_t}/${r.w_s}/${r.w_x}${r.network_id ? ` · mạng #${r.network_id}` : ''}`} />
       </div>
       <div className="grid-2 grid-main-side" style={{ alignItems: 'start' }}>
-        <section className="panel" aria-label="Bản đồ cụm" style={{ padding: 0 }}>
+        <section className="panel" aria-label="Bản đồ cụm" style={{ padding: 0, position: 'relative' }} ref={mapRef}>
+          {done && <div style={{ position: 'absolute', right: 8, top: 8, zIndex: 500 }}><PngButton target={mapRef} filename={`ban-do-cum-lan-chay-${r.id}`} background="#14161f" label="Tải PNG bản đồ" /></div>}
           <div className="map-box" style={{ height: 460 }}>
             {!done ? <div className="map-state"><div style={{ padding: 16 }}><p className="text-muted">Bản đồ cụm hiển thị khi lần chạy hoàn thành.</p></div></div>
               : grid.data && colors ? <GridMap grid={grid.data} colors={colors} selected={selected} onSelect={setSelected} label={`Bản đồ cụm lần chạy ${r.id}`} /> : labels.isError ? <ErrorState error={labels.error} /> : <Loading />}
@@ -93,9 +97,9 @@ export default function RunDetailPage() {
         </section>
       </div>
       {labels.data && values.data && (
-        <figure className="panel" style={{ margin: '16px 0 0' }} aria-label="Biểu đồ T-S">
+        <figure className="panel" style={{ margin: '16px 0 0' }} aria-label="Biểu đồ T-S" ref={tsRef}>
           <figcaption className="panel-title"><h3 style={{ fontSize: 16 }}>Biểu đồ T-S <span className="text-muted mono" style={{ fontSize: 13 }}>F6.9</span></h3>
-            <span className="text-small text-muted">Mỗi điểm là một ô; bấm một điểm để làm nổi ô trên bản đồ.</span></figcaption>
+            <span className="text-small text-muted">Mỗi điểm là một ô; bấm một điểm để làm nổi ô trên bản đồ.</span><PngButton target={tsRef} filename={`ts-lan-chay-${r.id}`} /></figcaption>
           <Suspense fallback={<Loading />}><div style={{ height: 320 }}><TsChart values={values.data} labels={labels.data.labels} selected={selected} onSelect={setSelected} /></div></Suspense>
         </figure>
       )}

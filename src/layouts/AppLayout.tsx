@@ -24,7 +24,7 @@ const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string
     { to: '/app/on-dinh', label: 'Độ ổn định (ARI)', icon: 'stability', code: 'S08', ready: true },
   ] },
   { title: 'Đánh giá', roles: ['researcher'], items: [
-    { to: '/app/bao-cao', label: 'Xuất báo cáo', icon: 'report', code: 'S09' },
+    { to: '/app/bao-cao', label: 'Xuất báo cáo', icon: 'report', code: 'S09', ready: true },
   ] },
   { title: 'Dữ liệu', roles: ['researcher', 'admin'], items: [
     { to: '/app/du-lieu', label: 'Dữ liệu và thống kê', icon: 'database', code: 'S11', ready: true },
@@ -35,7 +35,7 @@ const GROUPS: { title: string; roles: Role[]; items: { to: string; label: string
     { to: '/app/quan-tri/cong-bo', label: 'Công bố kết quả', icon: 'publish', code: 'S14', ready: true },
     { to: '/app/lan-chay', label: 'Lần chạy (xem)', icon: 'log', code: 'S07', ready: true },
     { to: '/app/quan-tri/tai-khoan', label: 'Tài khoản', icon: 'users', code: 'S15', ready: true },
-    { to: '/app/quan-tri/nhat-ky', label: 'Nhật ký hệ thống', icon: 'shield', code: 'S16' },
+    { to: '/app/quan-tri/nhat-ky', label: 'Nhật ký hệ thống', icon: 'shield', code: 'S16', ready: true },
     { to: '/app/quan-tri/phan-hoi', label: 'Phản hồi', icon: 'message', code: 'S17' },
   ] },
 ];

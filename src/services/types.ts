@@ -211,6 +211,7 @@ export interface AuditLog {
   id: number;
   user_id: number;
   user_name: string;
+  user_email?: string;
   action: string;
   target_type: string;
   target_id: number | null;
@@ -262,6 +263,11 @@ export interface Report {
   name: string;
   format: 'csv' | 'xlsx' | 'pdf';
   status: 'queued' | 'done' | 'failed';
+  sections?: string[];
+  from?: string;
+  to?: string;
+  batch_id?: number | null;
+  size?: number | null;
   created_at: string;
 }
 

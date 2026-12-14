@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { Bar, Line } from 'react-chartjs-2';
+import { PngButton } from '../../components/PngButton';
 import type { Comparison, Method } from '../../services/types';
 import { fmtMonth, MAIN_METHODS, METHOD_LABEL } from '../../utils/format';
 import { baseOptions, METHOD_COLOR } from './setup';
@@ -19,14 +21,16 @@ export default function ComparisonCharts({ data, metric, metricLabel }: { data: 
     labels: methods.map((m) => METHOD_LABEL[m]),
     datasets: [{ label: `${metricLabel} trung bình`, data: methods.map((m) => data.rows.find((r) => r.method === m)?.[metric] ?? null), backgroundColor: methods.map((m) => METHOD_COLOR[m]) }],
   };
+  const lineRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLElement>(null);
   return (
     <div className="grid-2 grid-main-side">
-      <figure className="panel" style={{ margin: 0 }}>
-        <figcaption className="panel-title"><h3 style={{ fontSize: 16 }}>{metricLabel} theo tháng</h3></figcaption>
+      <figure className="panel" style={{ margin: 0 }} ref={lineRef}>
+        <figcaption className="panel-title"><h3 style={{ fontSize: 16 }}>{metricLabel} theo tháng</h3><PngButton target={lineRef} filename={`${metric}-theo-thang`} /></figcaption>
         <div style={{ height: 300 }}><Line data={line as never} options={baseOptions(metricLabel) as never} aria-label={`Biểu đồ đường ${metricLabel} theo tháng`} role="img" /></div>
       </figure>
-      <figure className="panel" style={{ margin: 0 }}>
-        <figcaption className="panel-title"><h3 style={{ fontSize: 16 }}>Trung bình cả khoảng</h3></figcaption>
+      <figure className="panel" style={{ margin: 0 }} ref={barRef}>
+        <figcaption className="panel-title"><h3 style={{ fontSize: 16 }}>Trung bình cả khoảng</h3><PngButton target={barRef} filename={`${metric}-trung-binh`} /></figcaption>
         <div style={{ height: 300 }}><Bar data={bar as never} options={{ ...baseOptions(metricLabel), plugins: { legend: { display: false } }, scales: { ...baseOptions(metricLabel).scales, y: { beginAtZero: true, title: { display: true, text: metricLabel } } } } as never} aria-label={`Biểu đồ cột ${metricLabel} trung bình`} role="img" /></div>
       </figure>
     </div>

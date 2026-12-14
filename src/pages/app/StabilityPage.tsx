@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { PngButton } from '../../components/PngButton';
 import { Link } from 'react-router';
 import { SelectField, TextField } from '../../components/Field';
 import { PageHeader } from '../../components/Page';
@@ -26,6 +27,7 @@ function Stability({ regionId, versionId }: { regionId: number; versionId: numbe
   const [to, setTo] = useState('2024-12');
   const [th, setTh] = useState(0.3);
   const [batchId, setBatchId] = useState<number | null>(null);
+  const chartRef = useRef<HTMLElement>(null);
   const q = useQuery({ queryKey: ['stability', versionId, batchId, method, from, to], queryFn: () => evalApi.stability(versionId, method, from, to, batchId), enabled: from <= to, placeholderData: (p) => p });
   return (
     <div className="page">
@@ -43,8 +45,8 @@ function Stability({ regionId, versionId }: { regionId: number; versionId: numbe
           const low = d.filter((x) => x.ari != null && x.ari < th);
           return (
             <div className="grid-2 grid-main-side" style={{ alignItems: 'start' }}>
-              <figure className="panel" style={{ margin: 0 }}>
-                <figcaption className="panel-title"><h3 style={{ fontSize: 16 }}>ARI theo tháng · {METHOD_LABEL[method]}</h3></figcaption>
+              <figure className="panel" style={{ margin: 0 }} ref={chartRef}>
+                <figcaption className="panel-title"><h3 style={{ fontSize: 16 }}>ARI theo tháng · {METHOD_LABEL[method]}</h3><PngButton target={chartRef} filename={`ari-${method}`} /></figcaption>
                 <Suspense fallback={<Loading />}><div style={{ height: 320 }}><AriChart rows={d} threshold={th} color={METHOD_COLOR[method]} /></div></Suspense>
               </figure>
               <section className="panel" aria-label="Tháng thay đổi mạnh">
