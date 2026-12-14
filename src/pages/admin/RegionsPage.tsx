@@ -71,6 +71,13 @@ function PreviewDialog({ p, code, onCode, onClose, onConfirm, loading, error }: 
       actions={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button onClick={() => onConfirm(mode)} loading={loading} disabled={!p.valid_rows} data-autofocus>Xác nhận nhập</Button></>}>
       <div className="stack">
         {error && <Alert tone="danger">{error.errors?.upload_id?.[0] ?? error.message}</Alert>}
+        {p.source && (
+          <Alert tone="info">
+            Đã chuyển từ NetCDF <b>{p.source.file_name}</b> sang CSV: {fmtInt(p.source.months)} tháng, {fmtInt(p.source.cells)} ô biển
+            {p.source.depth != null ? `, tầng sâu ${fmt(p.source.depth, 2)} m` : ''}; bỏ {fmtInt(p.source.dropped)} ô-tháng đất liền (thiếu nhiệt độ hoặc độ mặn)
+            {p.source.outside ? `, ${fmtInt(p.source.outside)} ô-tháng nằm ngoài lưới của vùng` : ''}. Tệp .nc gốc lưu cùng CSV trên MinIO.
+          </Alert>
+        )}
         <div className="grid-4">
           <Stat label="Tổng số dòng" value={fmtInt(p.total_rows)} />
           <Stat label="Dòng hợp lệ" value={fmtInt(p.valid_rows)} />
@@ -157,20 +164,20 @@ function Versions({ region }: { region: Region }) {
     <div className="stack">
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <section className="panel stack" aria-label="Nhập dữ liệu CSV">
-          <h3 style={{ fontSize: 16 }}>Nhập CSV <span className="mono text-muted" style={{ fontSize: 13 }}>F2.3 · F2.4</span></h3>
+          <h3 style={{ fontSize: 16 }}>Nhập CSV hoặc NetCDF <span className="mono text-muted" style={{ fontSize: 13 }}>F2.2 · F2.3 · F2.4</span></h3>
           <div className={`dropzone${over ? ' is-over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop} onClick={() => input.current?.click()}>
             <Icon name="upload" size={24} />
-            <p style={{ marginTop: 8 }}><b>Kéo thả tệp CSV vào đây</b> hoặc <button type="button" className="btn btn-ghost btn-compact" onClick={(e) => { e.stopPropagation(); input.current?.click(); }}>chọn tệp</button></p>
-            <p className="text-small text-muted">Cột: time, row, col, latitude, longitude, thetao, so, uo, vo · tối đa 50 MB</p>
-            <input ref={input} type="file" accept=".csv,text/csv" className="sr-only" aria-label="Chọn tệp CSV" onChange={(e) => pick(e.target.files?.[0])} />
+            <p style={{ marginTop: 8 }}><b>Kéo thả tệp CSV hoặc NetCDF (.nc) vào đây</b> hoặc <button type="button" className="btn btn-ghost btn-compact" onClick={(e) => { e.stopPropagation(); input.current?.click(); }}>chọn tệp</button></p>
+            <p className="text-small text-muted">CSV: cột time, row, col, latitude, longitude, thetao, so, uo, vo · NetCDF: GLORYS12V1 theo tháng, biến thetao, so, uo, vo (tự chuyển sang CSV) · tối đa 50 MB</p>
+            <input ref={input} type="file" accept=".csv,.nc,text/csv" className="sr-only" aria-label="Chọn tệp CSV hoặc NetCDF" onChange={(e) => pick(e.target.files?.[0])} />
           </div>
-          {preview.isPending && <Loading label="Đang tải tệp lên MinIO và kiểm tra từng dòng..." />}
+          {preview.isPending && <Loading label={preview.variables?.name.toLowerCase().endsWith('.nc') ? 'Đang chuyển NetCDF sang CSV và kiểm tra từng dòng...' : 'Đang tải tệp lên MinIO và kiểm tra từng dòng...'} />}
           {upErr && <Alert tone="danger">{upErr.errors?.file?.[0] ?? upErr.message}</Alert>}
         </section>
         <section className="panel stack" aria-label="Tải từ Copernicus">
-          <h3 style={{ fontSize: 16 }}>Tải từ Copernicus Marine <span className="mono text-muted" style={{ fontSize: 13 }}>F2.2</span>{!CAN_DOWNLOAD && <> <Badge>Đợt sau</Badge></>}</h3>
+          <h3 style={{ fontSize: 16 }}>Tải từ Copernicus Marine <span className="mono text-muted" style={{ fontSize: 13 }}>F2.2</span>{!CAN_DOWNLOAD && <> <Badge>Cần tài khoản</Badge></>}</h3>
           <p className="text-small text-muted">Tải NetCDF GLORYS12V1 tầng mặt (thetao, so, uo, vo) theo khung vùng rồi chuyển sang CSV bằng script Python.</p>
-          {!CAN_DOWNLOAD && <Alert tone="info">Chưa làm ở Đợt 1. Dùng tệp CSV đã chuẩn bị sẵn (data/copernicus/khanh_hoa_2020_2024.csv) ở khung bên trái.</Alert>}
+          {!CAN_DOWNLOAD && <Alert tone="info">Tải trực tiếp cần tài khoản Copernicus Marine (chưa có). Tải tệp .nc ở trang Copernicus Marine (bộ dữ liệu cmems_mod_glo_phy_my_0.083deg_P1M-m, tầng mặt, biến thetao, so, uo, vo) rồi thả vào khung bên trái: hệ thống tự chuyển sang CSV.</Alert>}
           <div className="grid-2">
             <TextField label="Từ tháng" type="month" value={dl.from} onChange={(e) => setDl({ ...dl, from: e.target.value })} disabled={!CAN_DOWNLOAD} />
             <TextField label="Đến tháng" type="month" value={dl.to} onChange={(e) => setDl({ ...dl, to: e.target.value })} disabled={!CAN_DOWNLOAD} />

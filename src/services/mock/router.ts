@@ -214,7 +214,8 @@ const mockUploads = new Map<string, { file_name: string; size: number }>();
 on('POST', '/regions/:id/dataset-versions/preview', A, ({ db, p, body }) => {
   find(db.regions, p[0], 'vùng');
   const file = (body as unknown as FormData).get?.('file') as File | null;
-  if (!file || !file.name.toLowerCase().endsWith('.csv')) throw apiError(422, 'Chỉ nhận tệp CSV.', { file: ['Chỉ nhận tệp .csv'] });
+  const isNc = !!file && file.name.toLowerCase().endsWith('.nc');
+  if (!file || !(isNc || file.name.toLowerCase().endsWith('.csv'))) throw apiError(422, 'Chỉ nhận tệp CSV hoặc NetCDF (.nc).', { file: ['Chỉ nhận tệp CSV hoặc NetCDF (.nc).'] });
   if (file.size > 50 * 1024 * 1024) throw apiError(422, 'Tệp vượt quá 50 MB.', { file: ['Tối đa 50 MB.'] });
   const upload_id = `${file.size.toString(16)}${file.name.length}`.padEnd(64, '0');
   mockUploads.set(upload_id, { file_name: file.name, size: file.size });
@@ -222,6 +223,7 @@ on('POST', '/regions/:id/dataset-versions/preview', A, ({ db, p, body }) => {
     upload_id, file_name: file.name, size: file.size, header: ['time', 'row', 'col', 'latitude', 'longitude', 'thetao', 'so', 'uo', 'vo'],
     total_rows: 64560, valid_rows: 64560, skipped_rows: 0, skipped_by_reason: {}, errors: [], warnings: [], months: 60, cells: 1076,
     period_from: '2020-01', period_to: '2024-12', existing_version: null,
+    source: isNc ? { format: 'netcdf' as const, file_name: file.name, rows: 64560, months: 60, cells: 1076, dropped: 8700, outside: 0, step: 0.083333, depth: 0.494 } : undefined,
     rows: Array.from({ length: 20 }, (_, i) => ({ line: i + 2, status: 'ok' })),
   };
 });
