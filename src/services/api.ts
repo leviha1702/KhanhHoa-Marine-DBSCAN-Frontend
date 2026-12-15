@@ -2,7 +2,7 @@
 import { api } from './client';
 import type {
   AuditLog, ClusterResult, ClusteringRun, Comparison, ComparisonBatch, ConfigTemplate, DatasetVersion, DataStats, Feedback, Grid,
-  GridNetwork, ImportPreview, Me, Method, MonthValues, NetworkEdges, Notification, Page, Region, Report, RunBatch, User,
+  GridNetwork, ImportPreview, Me, Method, MonthValues, NetworkEdges, Notification, Page, QueueSnapshot, Region, Report, RunBatch, User,
 } from './types';
 
 const qs = (o: Record<string, string | number | boolean | undefined | null>) => {
@@ -119,6 +119,8 @@ export const adminApi = {
   auditLogs: (f: { action: string; user_id: string; from: string; to: string }, page: number) => api.get<Page<AuditLog>>(`/audit-logs${qs({ ...f, page })}`),
   feedbacks: (f: { type: string; status: string; from: string; to: string }, page: number) => api.get<Page<Feedback>>(`/feedbacks${qs({ ...f, page })}`),
   updateFeedback: (id: number, b: Partial<Pick<Feedback, 'type' | 'status' | 'note' | 'in_roadmap'>>) => api.patch<Feedback>(`/feedbacks/${id}`, b),
+  /** N6 trạng thái hàng đợi, job lỗi. */
+  queues: () => api.get<QueueSnapshot>('/queues'),
   /** Ảnh thứ n (1-3), cùng origin nên gửi kèm cookie phiên quản trị. */
   feedbackImageUrl: (id: number, n: number) => `${import.meta.env.VITE_API_BASE_URL ?? '/api/v1'}/feedbacks/${id}/images/${n}`,
 };

@@ -224,6 +224,26 @@ export interface Feedback {
   created_at: string;
 }
 
+/** N6 trạng thái một hàng đợi Redis. */
+export interface QueueStat {
+  name: string;
+  pending: number;
+  delayed: number;
+  reserved: number;
+  oldest_wait_s: number | null;
+  recent: { count: number; avg_wait_s: number | null; p95_wait_s: number | null; max_wait_s: number | null; last_started_at: string | null };
+}
+
+export interface QueueSnapshot {
+  queues: QueueStat[];
+  failed: {
+    total: number;
+    by_queue: Record<string, number>;
+    latest: { id: number; uuid: string; queue: string; job: string | null; error: string; failed_at: string }[];
+  };
+  checked_at: string;
+}
+
 export interface AuditLog {
   id: number;
   user_id: number;

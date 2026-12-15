@@ -437,6 +437,19 @@ on('POST', '/users/:id/reset-password', A, ({ db, p, me }) => {
   u.password = temp; u.must_change_password = true; audit(db, me!.id, 'user.reset_password', 'user', u.id); save();
   return { temporary_password: temp };
 });
+on('GET', '/queues', A, () => ({
+  queues: [
+    { name: 'default', pending: 0, delayed: 0, reserved: 1, oldest_wait_s: null, recent: { count: 42, avg_wait_s: 1.4, p95_wait_s: 4, max_wait_s: 9, last_started_at: now() } },
+    { name: 'batch', pending: 57, delayed: 0, reserved: 1, oldest_wait_s: 412, recent: { count: 200, avg_wait_s: 95.2, p95_wait_s: 380, max_wait_s: 412, last_started_at: now() } },
+    { name: 'maintenance', pending: 0, delayed: 0, reserved: 0, oldest_wait_s: null, recent: { count: 6, avg_wait_s: 0.5, p95_wait_s: 1, max_wait_s: 1, last_started_at: '2026-12-03T08:10:00+07:00' } },
+  ],
+  failed: {
+    total: scenario() === 'empty' ? 0 : 1,
+    by_queue: scenario() === 'empty' ? {} : { batch: 1 },
+    latest: scenario() === 'empty' ? [] : [{ id: 1, uuid: 'f-1', queue: 'batch', job: 'App\\Jobs\\RunDbscanJob', error: 'RuntimeException: Python metrics.py hết thời gian chờ (120 s)', failed_at: '2026-12-03T09:00:00+07:00' }],
+  },
+  checked_at: now(),
+}));
 on('GET', '/audit-logs', A, ({ db, q }) => {
   let rows = db.auditLogs;
   if (q.get('action')) rows = rows.filter((l) => l.action.startsWith(q.get('action')!));

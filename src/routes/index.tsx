@@ -53,6 +53,7 @@ export const router = createBrowserRouter([
       { path: 'quan-tri/tai-khoan', element: <RequireAuth roles={['admin']}>{p(() => import('../pages/admin/UsersPage'))}</RequireAuth> },
       { path: 'quan-tri/nhat-ky', element: <RequireAuth roles={['admin']}>{p(() => import('../pages/admin/AuditLogPage'))}</RequireAuth> },
       { path: 'quan-tri/phan-hoi', element: <RequireAuth roles={['admin']}>{p(() => import('../pages/admin/FeedbacksPage'))}</RequireAuth> },
+      { path: 'quan-tri/hang-doi', element: <RequireAuth roles={['admin']}>{p(() => import('../pages/admin/QueuesPage'))}</RequireAuth> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

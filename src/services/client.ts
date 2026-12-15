@@ -15,7 +15,7 @@ const http = axios.create({ baseURL: BASE, withCredentials: true, withXSRFToken:
 
 export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
-/** API backend đã có: Đợt 1 (F1.1-F1.5, F2.1, F2.3-F2.6, F3.1-F3.4, F6.1-F6.2), Đ5 (F4.1, F4.3-F4.5, F4.7, F5.1), Đ6 (F4.6, F1.10), Đ7 (F5.2-F5.4), Đ8 (F4.8, F6.3-F6.5, F6.7), Đ9 (F4.2, F4.9), Đ10 (F1.6, F1.7, F5.5), Đ11 (F1.8, F1.9). */
+/** API backend đã có: Đợt 1 (F1.1-F1.5, F2.1, F2.3-F2.6, F3.1-F3.4, F6.1-F6.2), Đ5 (F4.1, F4.3-F4.5, F4.7, F5.1), Đ6 (F4.6, F1.10), Đ7 (F5.2-F5.4), Đ8 (F4.8, F6.3-F6.5, F6.7), Đ9 (F4.2, F4.9), Đ10 (F1.6, F1.7, F5.5), Đ11 (F1.8, F1.9), Đ13 (N6). */
 const STAGE_APIS: [Method, RegExp][] = [
   ['POST', /^\/auth\/(login|logout|change-password)$/],
   ['GET', /^\/auth\/(me|session)$/],
@@ -36,6 +36,7 @@ const STAGE_APIS: [Method, RegExp][] = [
   ['GET', /^\/audit-logs$/], ['POST', /^\/users\/\d+\/reset-password$/],
   ['GET', /^\/reports$/], ['POST', /^\/reports$/], ['GET', /^\/reports\/\d+\/download$/],
   ['POST', /^\/feedbacks$/], ['GET', /^\/feedbacks$/], ['PATCH', /^\/feedbacks\/\d+$/],
+  ['GET', /^\/queues$/],
 ];
 
 /** API này đã có ở backend chưa (luôn có ở chế độ dữ liệu mẫu). */
