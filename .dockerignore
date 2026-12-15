@@ -1,0 +1,14 @@
+# Dựng bản Prod (repo INfra, nginx/Dockerfile): chỉ cần mã nguồn và package*.json.
+node_modules
+dist
+coverage
+test-results
+playwright-report
+tests
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.git
+# Dữ liệu mẫu chỉ dùng khi VITE_USE_MOCK=true, bản Prod gọi API thật.
+public/mock
