@@ -20,5 +20,23 @@ export function colorFor(value: number, [min, max]: [number, number], scale: str
   return toHex(a.map((v, k) => v + (b[k] - v) * f));
 }
 
-export const clusterColor = (label: number) => (label < 0 ? NOISE_COLOR : CLUSTER_COLORS[label % CLUSTER_COLORS.length]);
+function hslHex(h: number, s: number, l: number) {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => { const k = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); };
+  return toHex([f(0), f(8), f(4)]);
+}
+
+const generated: string[] = [];
+
+/**
+ * Màu của cụm, không lặp giữa các cụm (Δ của F4.5 cho 20-30 cụm; trước đây quay vòng 9 màu nên cụm 1, 10, 19 trùng màu).
+ * 9 cụm đầu giữ bảng Tableau; từ cụm 10 sinh màu theo góc vàng 137,5° (nhãn liền nhau, thường nằm kề nhau, lệch sắc độ xa)
+ * và luân phiên 3 độ sáng; độ bão hòa cao để không lẫn với màu xám của nhiễu.
+ */
+export function clusterColor(label: number): string {
+  if (label < 0) return NOISE_COLOR;
+  if (label < CLUSTER_COLORS.length) return CLUSTER_COLORS[label];
+  const i = label - CLUSTER_COLORS.length;
+  return (generated[i] ??= hslHex((20 + i * 137.508) % 360, 0.62, [0.5, 0.68, 0.36][i % 3]));
+}
 export const gradientCss = (scale: string[]) => `linear-gradient(90deg, ${scale.join(', ')})`;
