@@ -165,6 +165,9 @@ export interface ClusterResult {
   clusters: ClusterSummary[];
 }
 
+/** Tham số chung của lô; eps_by_method (N8) = ε riêng từng thuật toán, null = mọi thuật toán dùng eps. */
+export interface BatchParams { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number; delta?: number | null; eps_by_method?: Partial<Record<Method, number>> | null }
+
 export interface RunBatch {
   id: number;
   user_id: number;
@@ -179,7 +182,7 @@ export interface RunBatch {
   created_at: string;
   region_id?: number | null;
   network_id?: number | null;
-  params?: { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number; delta?: number | null } | null;
+  params?: BatchParams | null;
 }
 
 export interface ConfigTemplate {
@@ -275,7 +278,7 @@ export interface ComparisonBatch {
   methods: Method[];
   month_from: string | null;
   month_to: string | null;
-  params: { eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number; delta?: number | null } | null;
+  params: BatchParams | null;
   network_id: number | null;
   total_runs: number;
   done_runs: number;

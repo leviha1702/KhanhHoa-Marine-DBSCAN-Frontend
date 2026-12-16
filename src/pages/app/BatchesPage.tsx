@@ -27,6 +27,9 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
   const [from, setFrom] = useState('2020-01');
   const [to, setTo] = useState('2024-12');
   const [eps, setEps] = useState(0.3);
+  // N8 so sánh công bằng: mỗi thuật toán một ε (thường là ε gợi ý k-distance của chính nó).
+  const [perMethod, setPerMethod] = useState(false);
+  const [epsBy, setEpsBy] = useState<Partial<Record<Method, number>>>({});
   const [minPts, setMinPts] = useState(6);
   const [wx, setWx] = useState(0.5);
   const [wxNet, setWxNet] = useState(0);
@@ -42,7 +45,8 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
     refetchInterval: (q) => (q.state.data?.data.some((b) => b.status === 'running' || b.status === 'queued') ? 1000 : false),
   });
   const create = useMutation({
-    mutationFn: () => batchApi.create({ dataset_version_id: versionId, methods, month_from: from, month_to: to, eps, min_pts: minPts, w_t: 1, w_s: 1, w_x: wx, w_x_network: wxNet, network_id: usesNet ? netId : null, delta: usesNet ? delta : null }),
+    mutationFn: () => batchApi.create({ dataset_version_id: versionId, methods, month_from: from, month_to: to, eps, min_pts: minPts, w_t: 1, w_s: 1, w_x: wx, w_x_network: wxNet, network_id: usesNet ? netId : null, delta: usesNet ? delta : null,
+      eps_by_method: perMethod ? Object.fromEntries(methods.map((m) => [m, epsBy[m] ?? eps])) : null }),
     onSuccess: (b) => { qc.invalidateQueries({ queryKey: ['batches'] }); toast({ tone: 'info', title: `Đã tạo lô #${b.id}: ${b.total_runs} lần chạy`, text: 'Lô chạy trên hàng đợi riêng; bạn sẽ nhận thông báo khi xong.' }); },
   });
   const cancel = useMutation({
@@ -69,9 +73,23 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
         <div className="grid-4">
           <SelectField label="Từ tháng" value={from} onChange={(e) => setFrom(e.target.value)}>{all.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}</SelectField>
           <SelectField label="Đến tháng" value={to} onChange={(e) => setTo(e.target.value)} error={err?.errors?.month_to ?? (from > to ? 'Phải sau tháng bắt đầu' : undefined)}>{all.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}</SelectField>
-          <TextField label="ε" type="number" step="0.01" min="0" value={eps} onChange={(e) => setEps(Number(e.target.value))} />
+          <TextField label={perMethod ? 'ε mặc định' : 'ε'} type="number" step="0.01" min="0" value={eps} onChange={(e) => setEps(Number(e.target.value))} error={err?.errors?.eps} />
           <TextField label="MinPts" type="number" min="2" value={minPts} onChange={(e) => setMinPts(Number(e.target.value))} />
         </div>
+        <fieldset className="fieldset">
+          <legend>So sánh công bằng <span className="mono text-muted text-small">N8</span></legend>
+          <Checkbox label="ε riêng cho từng thuật toán" checked={perMethod} onChange={() => setPerMethod((v) => !v)} />
+          {perMethod && (
+            <>
+              <p className="text-small text-muted" style={{ margin: '4px 0 8px' }}>Mỗi thuật toán đo khoảng cách theo cách riêng nên ε phù hợp khác nhau. Lấy ε gợi ý (k-distance, F4.2) của từng thuật toán ở trang Cấu hình lần chạy rồi điền vào đây; cả lô vẫn là một tập so sánh.</p>
+              <div className="grid-4">{methods.map((m) => (
+                <TextField key={m} label={`ε ${METHOD_LABEL[m]}`} type="number" step="0.01" min="0" value={epsBy[m] ?? eps}
+                  onChange={(e) => setEpsBy((x) => ({ ...x, [m]: Number(e.target.value) }))} error={err?.errors?.[`eps_by_method.${m}`]} />
+              ))}</div>
+              {err?.errors?.eps_by_method && <span className="field-error" role="alert">{err.errors.eps_by_method[0]}</span>}
+            </>
+          )}
+        </fieldset>
         <div className="grid-4">
           <TextField label="Trọng số không gian" type="number" step="0.1" min="0" value={wx} onChange={(e) => setWx(Number(e.target.value))} hint="Chỉ dùng cho DBSCAN có không gian" />
           {usesNet && <TextField label="Trọng số khoảng cách (DBSCAN cải tiến)" type="number" step="0.1" min="0" value={wxNet} onChange={(e) => setWxNet(Number(e.target.value))} error={err?.errors?.w_x_network} hint="0 = chỉ theo nhiệt độ, độ mặn trên mạng lưới" />}

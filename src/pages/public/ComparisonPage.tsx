@@ -9,7 +9,7 @@ import type { MetricKey } from '../../features/charts/ComparisonCharts';
 import { RegionGate } from '../../features/region/RegionGate';
 import { useMonths, useRegions } from '../../features/map/useMapData';
 import { evalApi, publicApi } from '../../services/api';
-import type { Comparison, ComparisonBatch, ComparisonRow } from '../../services/types';
+import type { Comparison, ComparisonBatch, ComparisonRow, Method } from '../../services/types';
 import { fmt, fmtMonth, fmtMs, fmtPct, METHOD_LABEL } from '../../utils/format';
 
 const Charts = lazy(() => import('../../features/charts/ComparisonCharts'));
@@ -71,8 +71,15 @@ export function ComparisonView({ data }: { data: Comparison }) {
   );
 }
 
+/** ε của lô: một giá trị, hoặc ε riêng từng thuật toán (N8). */
+const epsLabel = (p: ComparisonBatch['params']) => {
+  if (!p) return 'ε ?';
+  const by = p.eps_by_method;
+  return by && Object.keys(by).length ? `ε ${Object.entries(by).map(([m, e]) => `${METHOD_LABEL[m as Method] ?? m} ${fmt(e)}`).join(' / ')}` : `ε ${fmt(p.eps)}`;
+};
+
 export const batchLabel = (b: ComparisonBatch) =>
-  `Lô #${b.id} · ${b.month_from ? fmtMonth(b.month_from) : '?'}-${b.month_to ? fmtMonth(b.month_to) : '?'} · ε ${b.params ? fmt(b.params.eps) : '?'} · MinPts ${b.params?.min_pts ?? '?'}${b.user_name ? ` · ${b.user_name}` : ''}`;
+  `Lô #${b.id} · ${b.month_from ? fmtMonth(b.month_from) : '?'}-${b.month_to ? fmtMonth(b.month_to) : '?'} · ${epsLabel(b.params)} · MinPts ${b.params?.min_pts ?? '?'}${b.user_name ? ` · ${b.user_name}` : ''}`;
 
 /** Chọn lô làm tập so sánh (F5.2-F5.4); trống = lô xong gần nhất. */
 export function BatchSelect({ versionId, value, onChange }: { versionId: number; value: number | null; onChange: (id: number | null) => void }) {
