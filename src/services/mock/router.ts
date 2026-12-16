@@ -236,6 +236,7 @@ on('POST', '/regions/:id/dataset-versions', A, ({ db, p, body, me }) => {
   setTimeout(async () => { const x = (await getDb()).datasetVersions.find((v) => v.id === d.id); if (x) { x.status = 'ready'; x.row_count = 64560; r.has_data = true; save(); } }, 4000);
   return d;
 });
+on('GET', '/regions/:id/downloads', A, () => ({ configured: false, dataset: 'cmems_mod_glo_phy_my_0.083deg_P1M-m', first_month: '1993-01', max_months: 120, items: [] }));
 on('POST', '/regions/:id/downloads', A, () => { throw apiError(503, 'Chưa cấu hình tài khoản Copernicus Marine (COPERNICUSMARINE_SERVICE_USERNAME/PASSWORD). Chức năng tải dữ liệu tạm chưa dùng được.'); });
 on('GET', '/dataset-versions/:id', RA, ({ db, p }) => find(db.datasetVersions, p[0], 'phiên bản dữ liệu'));
 on('PATCH', '/dataset-versions/:id', A, ({ db, p, body, me }) => {

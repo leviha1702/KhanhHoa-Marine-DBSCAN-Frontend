@@ -10,7 +10,7 @@ import { Alert, Empty, Loading, QueryState, SkeletonRows } from '../../component
 import { useToast } from '../../components/Toast';
 import { dataApi } from '../../services/api';
 import { isAvailable } from '../../services/client';
-import type { ApiError, DatasetVersion, ImportPreview, Region } from '../../services/types';
+import type { ApiError, CopernicusDownload, DatasetVersion, ImportPreview, Region } from '../../services/types';
 import { fmt, fmtDateTime, fmtInt, fmtMonth, fmtMs } from '../../utils/format';
 
 const BBoxPreview = lazy(() => import('../../features/map/BBoxPreview'));
@@ -58,6 +58,27 @@ function RegionForm({ region, onClose }: { region: Region | null; onClose: () =>
 
 const REASON: Record<string, string> = { format: 'sai định dạng', nan: 'ô đất liền / thiếu giá trị', outside: 'ngoài khung vùng', duplicate: 'trùng ô và tháng' };
 const CAN_DOWNLOAD = isAvailable('POST', '/regions/0/downloads');
+const DL_ACTIVE: CopernicusDownload['status'][] = ['queued', 'downloading', 'converting'];
+const DL_HINT: Record<string, string> = {
+  credentials: 'Kiểm tra lại COPERNICUSMARINE_SERVICE_USERNAME/PASSWORD trong .env của máy chủ.',
+  network: 'Thử lại sau ít phút.',
+  request: 'Kiểm tra khoảng tháng (GLORYS12V1 theo tháng có dữ liệu từ 01/1993) và khung tọa độ của vùng.',
+};
+
+/** Trạng thái lần tải Copernicus gần nhất (F2.2): hàng đợi → tải → chuyển CSV → xem trước. */
+function DownloadStatus({ d, onOpen }: { d: CopernicusDownload; onOpen: () => void }) {
+  const range = `${fmtMonth(d.month_from)} - ${fmtMonth(d.month_to)}`;
+  if (d.status === 'queued') return <Loading label={`Đang chờ trong hàng đợi để tải ${range}...`} />;
+  if (d.status === 'downloading') return <Loading label={`Đang tải ${range} từ Copernicus Marine...`} />;
+  if (d.status === 'converting') return <Loading label="Đang chuyển NetCDF sang CSV và kiểm tra từng dòng..." />;
+  if (d.status === 'failed') return <Alert tone="danger">Lần tải {range} thất bại: {d.error} {d.error_code ? DL_HINT[d.error_code] ?? '' : ''}</Alert>;
+  return (
+    <Alert tone="success">
+      Đã tải {range}{d.bytes ? ` (${fmt(d.bytes / 1048576, 1)} MB)` : ''} lúc {fmtDateTime(d.finished_at!)}: {fmtInt(d.preview?.valid_rows ?? 0)} dòng hợp lệ.{' '}
+      <Button variant="secondary" compact onClick={onOpen}>Xem và xác nhận nhập</Button>
+    </Alert>
+  );
+}
 
 /** Hộp xác nhận nhập sau khi kiểm tra tệp (F2.3, F2.4). */
 function PreviewDialog({ p, code, onCode, onClose, onConfirm, loading, error }: {
@@ -73,7 +94,7 @@ function PreviewDialog({ p, code, onCode, onClose, onConfirm, loading, error }: 
         {error && <Alert tone="danger">{error.errors?.upload_id?.[0] ?? error.message}</Alert>}
         {p.source && (
           <Alert tone="info">
-            Đã chuyển từ NetCDF <b>{p.source.file_name}</b> sang CSV: {fmtInt(p.source.months)} tháng, {fmtInt(p.source.cells)} ô biển
+            {p.source.origin === 'copernicus' ? <>Đã tải từ Copernicus Marine ({p.source.dataset}) và chuyển</> : 'Đã chuyển'} từ NetCDF <b>{p.source.file_name}</b> sang CSV: {fmtInt(p.source.months)} tháng, {fmtInt(p.source.cells)} ô biển
             {p.source.depth != null ? `, tầng sâu ${fmt(p.source.depth, 2)} m` : ''}; bỏ {fmtInt(p.source.dropped)} ô-tháng đất liền (thiếu nhiệt độ hoặc độ mặn)
             {p.source.outside ? `, ${fmtInt(p.source.outside)} ô-tháng nằm ngoài lưới của vùng` : ''}. Tệp .nc gốc lưu cùng CSV trên MinIO.
           </Alert>
@@ -136,9 +157,12 @@ function Versions({ region }: { region: Region }) {
   const versions = useQuery({ queryKey: ['versions', region.id], queryFn: () => dataApi.versions(region.id), refetchInterval: (q) => (q.state.data?.some((x) => x.status === 'importing') ? 1000 : false) });
   const inv = () => { qc.invalidateQueries({ queryKey: ['versions'] }); qc.invalidateQueries({ queryKey: ['regions'] }); qc.invalidateQueries({ queryKey: ['public'] }); };
   const preview = useMutation({ mutationFn: (f: File) => dataApi.preview(region.id, f) });
+  const [dlShown, setDlShown] = useState<ImportPreview | null>(null);
+  const downloads = useQuery({ queryKey: ['downloads', region.id], queryFn: () => dataApi.downloads(region.id), enabled: CAN_DOWNLOAD,
+    refetchInterval: (q) => (q.state.data?.items.some((x) => DL_ACTIVE.includes(x.status)) ? 2000 : false) });
   const confirm = useMutation({
-    mutationFn: (mode: 'skip' | 'overwrite') => dataApi.importVersion(region.id, { upload_id: preview.data!.upload_id, code: code || undefined, on_duplicate: mode }),
-    onSuccess: (v) => { preview.reset(); setCode(''); inv(); toast({ tone: 'info', title: `Đang nhập phiên bản ${v.code}`, text: 'Hệ thống ghi ô lưới và số đo vào CSDL trong hàng đợi.' }); },
+    mutationFn: (mode: 'skip' | 'overwrite') => dataApi.importVersion(region.id, { upload_id: (preview.data ?? dlShown)!.upload_id, code: code || undefined, on_duplicate: mode }),
+    onSuccess: (v) => { preview.reset(); setDlShown(null); setCode(''); inv(); toast({ tone: 'info', title: `Đang nhập phiên bản ${v.code}`, text: 'Hệ thống ghi ô lưới và số đo vào CSDL trong hàng đợi.' }); },
   });
   const activate = useMutation({ mutationFn: dataApi.activateVersion, onSuccess: () => { inv(); toast({ tone: 'success', title: 'Đã kích hoạt phiên bản dữ liệu' }); }, onError: (e) => toast({ tone: 'error', title: 'Không kích hoạt được', text: (e as Error).message }) });
   const remove = useMutation({
@@ -156,7 +180,12 @@ function Versions({ region }: { region: Region }) {
       toast({ tone: 'error', title: 'Không xóa được', text: err.message });
     },
   });
-  const download = useMutation({ mutationFn: () => dataApi.download(region.id, { month_from: dl.from, month_to: dl.to }) });
+  const download = useMutation({ mutationFn: () => dataApi.download(region.id, { month_from: dl.from, month_to: dl.to }), onSuccess: () => qc.invalidateQueries({ queryKey: ['downloads', region.id] }) });
+  const latest = downloads.data?.items[0];
+  const canDl = CAN_DOWNLOAD && downloads.data?.configured === true;
+  const dlBusy = latest != null && DL_ACTIVE.includes(latest.status);
+  const dlErr = download.error as ApiError | null;
+  const shown = preview.data ?? dlShown;
   const pick = (f: File | undefined) => { if (f) { confirm.reset(); preview.mutate(f); } if (input.current) input.current.value = ''; };
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files[0]); };
   const upErr = preview.error as ApiError | null;
@@ -175,15 +204,18 @@ function Versions({ region }: { region: Region }) {
           {upErr && <Alert tone="danger">{upErr.errors?.file?.[0] ?? upErr.message}</Alert>}
         </section>
         <section className="panel stack" aria-label="Tải từ Copernicus">
-          <h3 style={{ fontSize: 16 }}>Tải từ Copernicus Marine <span className="mono text-muted" style={{ fontSize: 13 }}>F2.2</span>{!CAN_DOWNLOAD && <> <Badge>Cần tài khoản</Badge></>}</h3>
-          <p className="text-small text-muted">Tải NetCDF GLORYS12V1 tầng mặt (thetao, so, uo, vo) theo khung vùng rồi chuyển sang CSV bằng script Python.</p>
+          <h3 style={{ fontSize: 16 }}>Tải từ Copernicus Marine <span className="mono text-muted" style={{ fontSize: 13 }}>F2.2</span>{!CAN_DOWNLOAD && <> <Badge>Cần tài khoản</Badge></>}{CAN_DOWNLOAD && downloads.data && !downloads.data.configured && <> <Badge tone="warning">Chưa cấu hình</Badge></>}</h3>
+          <p className="text-small text-muted">Tải NetCDF GLORYS12V1 tầng mặt (thetao, so, uo, vo) theo khung tọa độ của vùng, chuyển sang CSV rồi kiểm tra như khi nhập tệp. Chạy trong hàng đợi; xong thì xem trước và xác nhận nhập.</p>
           {!CAN_DOWNLOAD && <Alert tone="info">Tải trực tiếp cần tài khoản Copernicus Marine (chưa có). Tải tệp .nc ở trang Copernicus Marine (bộ dữ liệu cmems_mod_glo_phy_my_0.083deg_P1M-m, tầng mặt, biến thetao, so, uo, vo) rồi thả vào khung bên trái: hệ thống tự chuyển sang CSV.</Alert>}
+          {CAN_DOWNLOAD && downloads.data && !downloads.data.configured && <Alert tone="info">Máy chủ chưa cấu hình tài khoản Copernicus Marine (COPERNICUSMARINE_SERVICE_USERNAME/PASSWORD). Trong lúc chờ, tải tệp .nc ở trang Copernicus Marine rồi thả vào khung bên trái.</Alert>}
           <div className="grid-2">
-            <TextField label="Từ tháng" type="month" value={dl.from} onChange={(e) => setDl({ ...dl, from: e.target.value })} disabled={!CAN_DOWNLOAD} />
-            <TextField label="Đến tháng" type="month" value={dl.to} onChange={(e) => setDl({ ...dl, to: e.target.value })} disabled={!CAN_DOWNLOAD} />
+            <TextField label="Từ tháng" type="month" value={dl.from} min={downloads.data?.first_month} onChange={(e) => setDl({ ...dl, from: e.target.value })} disabled={!canDl} />
+            <TextField label="Đến tháng" type="month" value={dl.to} min={downloads.data?.first_month} onChange={(e) => setDl({ ...dl, to: e.target.value })} disabled={!canDl} />
           </div>
-          <div className="row"><Button variant="secondary" icon="download" loading={download.isPending} disabled={!CAN_DOWNLOAD} onClick={() => download.mutate()}>Tải dữ liệu</Button></div>
-          {download.isError && <Alert tone="warning">{(download.error as Error).message}</Alert>}
+          <div className="row"><Button variant="secondary" icon="download" loading={download.isPending} disabled={!canDl || dlBusy || !dl.from || !dl.to} onClick={() => download.mutate()}>Tải dữ liệu</Button>
+            {downloads.data && <span className="text-small text-muted">Mỗi lần tối đa {downloads.data.max_months} tháng · <span className="mono">{downloads.data.dataset}</span></span>}</div>
+          {dlErr && <Alert tone="danger">{dlErr.errors?.month_from?.[0] ?? dlErr.errors?.month_to?.[0] ?? dlErr.message}</Alert>}
+          {latest && <DownloadStatus d={latest} onOpen={() => { confirm.reset(); setDlShown(latest.preview); }} />}
         </section>
       </div>
       <h3 style={{ fontSize: 16 }}>Phiên bản dữ liệu <span className="mono text-muted" style={{ fontSize: 13 }}>F2.6</span></h3>
@@ -205,7 +237,7 @@ function Versions({ region }: { region: Region }) {
           </table></div>
         )}
       </QueryState>
-      {preview.data && <PreviewDialog p={preview.data} code={code} onCode={setCode} onClose={() => preview.reset()} onConfirm={(m) => confirm.mutate(m)} loading={confirm.isPending} error={confirm.error as ApiError | null} />}
+      {shown && <PreviewDialog p={shown} code={code} onCode={setCode} onClose={() => { preview.reset(); setDlShown(null); }} onConfirm={(m) => confirm.mutate(m)} loading={confirm.isPending} error={confirm.error as ApiError | null} />}
       <ConfirmDialog open={del != null} title={`Xóa phiên bản ${del?.code}?`} message="Xóa số đo của phiên bản này và tệp gốc trong MinIO (nếu không phiên bản nào khác dùng). Không xóa được phiên bản đang dùng." confirmLabel="Xóa" danger loading={remove.isPending} onConfirm={() => remove.mutate({ v: del! })} onClose={() => setDel(null)} />
       <ConfirmDialog open={depends != null} title={`Xóa cả lần chạy của phiên bản ${depends?.v.code}?`} message={`${depends?.message ?? ''} Nhãn cụm và chỉ số của các lần chạy này cũng bị xóa, không hoàn tác được.`} confirmLabel="Xóa phiên bản và lần chạy" danger loading={remove.isPending} onConfirm={() => remove.mutate({ v: depends!.v, confirm: true })} onClose={() => setDepends(null)} />
     </div>

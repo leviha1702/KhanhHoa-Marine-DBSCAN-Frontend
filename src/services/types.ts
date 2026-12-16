@@ -76,7 +76,36 @@ export interface ImportPreview extends ImportReport {
   period_to: string | null;
   existing_version: { id: number; code: string; row_count: number } | null;
   /** F2.2: có khi tệp tải lên là NetCDF (.nc), máy chủ đã chuyển sang CSV. */
-  source?: { format: 'netcdf'; file_name: string; rows: number; months: number; cells: number; dropped: number; outside: number; step: number; depth: number | null };
+  source?: { format: 'netcdf'; file_name: string; rows: number; months: number; cells: number; dropped: number; outside: number; step: number; depth: number | null;
+    /** F2.2 tải trực tiếp: tệp .nc lấy từ Copernicus Marine. */
+    origin?: 'copernicus'; dataset?: string; bytes?: number };
+}
+
+/** F2.2 tải trực tiếp: một lần tải Copernicus Marine (job hàng đợi maintenance), xong thì có bản xem trước để xác nhận nhập. */
+export interface CopernicusDownload {
+  id: string;
+  region_id: number;
+  month_from: string;
+  month_to: string;
+  dataset: string;
+  status: 'queued' | 'downloading' | 'converting' | 'done' | 'failed';
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  error: string | null;
+  /** credentials, network, request, convert, unknown */
+  error_code: string | null;
+  bytes?: number;
+  preview: ImportPreview | null;
+}
+
+/** GET /regions/{id}/downloads */
+export interface CopernicusDownloads {
+  configured: boolean;
+  dataset: string;
+  first_month: string;
+  max_months: number;
+  items: CopernicusDownload[];
 }
 
 /** [id, row, col, lat, lon] */

@@ -2,7 +2,7 @@
 import { api } from './client';
 import type {
   AuditLog, ClusterResult, ClusteringRun, Comparison, ComparisonBatch, ConfigTemplate, DatasetVersion, DataStats, Feedback, Grid,
-  GridNetwork, ImportPreview, Me, Method, MonthValues, NetworkEdges, Notification, Page, QueueSnapshot, Region, Report, RunBatch, User,
+  CopernicusDownload, CopernicusDownloads, GridNetwork, ImportPreview, Me, Method, MonthValues, NetworkEdges, Notification, Page, QueueSnapshot, Region, Report, RunBatch, User,
 } from './types';
 
 const qs = (o: Record<string, string | number | boolean | undefined | null>) => {
@@ -59,7 +59,9 @@ export const dataApi = {
   preview: (regionId: number, file: File) => { const f = new FormData(); f.append('file', file); return api.post<ImportPreview>(`/regions/${regionId}/dataset-versions/preview`, f); },
   /** Bước 2: xác nhận nhập (job hàng đợi, 202). on_duplicate: skip giữ số đo cũ, overwrite ghi đè. */
   importVersion: (regionId: number, b: { upload_id: string; code?: string; on_duplicate: 'skip' | 'overwrite' }) => api.post<DatasetVersion>(`/regions/${regionId}/dataset-versions`, b),
-  download: (regionId: number, b: { month_from: string; month_to: string }) => api.post<DatasetVersion>(`/regions/${regionId}/downloads`, b),
+  /** F2.2 tải trực tiếp từ Copernicus Marine: 202 rồi theo dõi trạng thái qua downloads(). */
+  download: (regionId: number, b: { month_from: string; month_to: string }) => api.post<CopernicusDownload>(`/regions/${regionId}/downloads`, b),
+  downloads: (regionId: number) => api.get<CopernicusDownloads>(`/regions/${regionId}/downloads`),
   activateVersion: (id: number) => api.patch<DatasetVersion>(`/dataset-versions/${id}`, { is_active: true }),
   /** confirm: xóa cả lần chạy phụ thuộc (F2.6); không xác nhận mà có lần chạy → 409 kèm dependent_runs. */
   deleteVersion: (id: number, confirm = false) => api.del<{ ok: true; deleted_observations?: number; deleted_runs?: number }>(`/dataset-versions/${id}${confirm ? '?confirm=1' : ''}`),

@@ -22,6 +22,7 @@ const STAGE_APIS: [Method, RegExp][] = [
   ['GET', /^\/users$/], ['POST', /^\/users$/], ['GET', /^\/users\/\d+$/], ['PATCH', /^\/users\/\d+$/],
   ['GET', /^\/regions$/], ['POST', /^\/regions$/], ['GET', /^\/regions\/\d+$/], ['PATCH', /^\/regions\/\d+$/],
   ['GET', /^\/regions\/\d+\/dataset-versions$/], ['POST', /^\/regions\/\d+\/dataset-versions(\/preview)?$/],
+  ['GET', /^\/regions\/\d+\/downloads(\/[0-9a-f-]{36})?$/], ['POST', /^\/regions\/\d+\/downloads$/],
   ['GET', /^\/dataset-versions\/\d+(\/stats|\/observations)?$/], ['PATCH', /^\/dataset-versions\/\d+$/], ['DELETE', /^\/dataset-versions\/\d+$/],
   ['GET', /^\/regions\/\d+\/networks$/], ['POST', /^\/regions\/\d+\/networks$/], ['GET', /^\/networks\/\d+(\/edges)?$/],
   ['GET', /^\/public\/regions$/], ['GET', /^\/public\/regions\/\d+\/(grid|months|values)$/],
