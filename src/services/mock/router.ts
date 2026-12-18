@@ -418,9 +418,10 @@ on('POST', '/users', A, ({ db, body, me }) => {
   if (!String(body.name ?? '').trim()) errs.name = ['Bắt buộc.'];
   if (!/^\S+@\S+\.\S+$/.test(String(body.email ?? ''))) errs.email = ['Email không hợp lệ.'];
   if (db.users.some((u) => u.email === String(body.email).toLowerCase())) errs.email = ['Email đã được dùng.'];
+  if (body.password && String(body.password).length < 8) errs.password = ['Mật khẩu tạm tối thiểu 8 ký tự.'];
   if (Object.keys(errs).length) throw apiError(422, 'Dữ liệu chưa hợp lệ.', errs);
-  const temp = 'Tmp' + Math.random().toString(36).slice(2, 8) + '!';
-  const u: MockUser = { id: nextId(db, 'users'), name: body.name, email: String(body.email).toLowerCase(), password: temp, role: body.role ?? 'researcher', is_active: true, locked_until: null, must_change_password: true, created_at: now() };
+  const temp = body.password ? String(body.password) : 'Tmp' + Math.random().toString(36).slice(2, 8) + '!';
+  const u: MockUser = { id: nextId(db, 'users'), name: String(body.name).trim(), email: String(body.email).toLowerCase(), password: temp, role: body.role ?? 'researcher', is_active: true, locked_until: null, must_change_password: true, created_at: now() };
   db.users.push(u); audit(db, me!.id, 'user.create', 'user', u.id); save();
   return { user: safeUser(u), temporary_password: temp };
 });

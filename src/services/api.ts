@@ -115,7 +115,7 @@ export const evalApi = {
 export const adminApi = {
   users: (search: string, page: number) => api.get<Page<User>>(`/users${qs({ search, page })}`),
   userOptions: () => api.get<Page<User>>('/users?per_page=100'),
-  createUser: (b: { name: string; email: string; role: User['role'] }) => api.post<{ user: User; temporary_password: string }>('/users', b),
+  createUser: (b: { name: string; email: string; role: User['role']; password?: string }) => api.post<{ user: User; temporary_password: string }>('/users', b),
   updateUser: (id: number, b: Partial<User> & { unlock?: boolean }) => api.patch<User>(`/users/${id}`, b),
   resetPassword: (id: number) => api.post<{ temporary_password: string }>(`/users/${id}/reset-password`),
   auditLogs: (f: { action: string; user_id: string; from: string; to: string }, page: number) => api.get<Page<AuditLog>>(`/audit-logs${qs({ ...f, page })}`),

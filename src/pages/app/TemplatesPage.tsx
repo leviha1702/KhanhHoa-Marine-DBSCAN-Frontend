@@ -17,6 +17,7 @@ export default function TemplatesPage() {
   const list = useQuery({ queryKey: ['templates'], queryFn: templateApi.list });
   const [edit, setEdit] = useState<ConfigTemplate | null>(null);
   const [del, setDel] = useState<ConfigTemplate | null>(null);
+  const [nameErr, setNameErr] = useState('');
   const save = useMutation({
     mutationFn: (t: ConfigTemplate) => templateApi.update(t.id, { name: t.name, params: t.params }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['templates'] }); setEdit(null); toast({ tone: 'success', title: 'Đã lưu mẫu' }); },
@@ -26,7 +27,7 @@ export default function TemplatesPage() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['templates'] }); setDel(null); toast({ tone: 'success', title: 'Đã xóa mẫu', text: 'Các lần chạy đã dùng mẫu vẫn giữ nguyên tham số.' }); },
   });
   const err = save.error as ApiError | null;
-  const submit = (e: FormEvent) => { e.preventDefault(); if (edit) save.mutate(edit); };
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!edit) return; const name = edit.name.trim().replace(/\s+/g, ' '); if (!name) { setNameErr('Vui lòng nhập tên mẫu.'); return; } save.mutate({ ...edit, name }); };
   const setP = (k: keyof ConfigTemplate['params'], v: number) => setEdit((t) => (t ? { ...t, params: { ...t.params, [k]: v } } : t));
   return (
     <div className="page">
@@ -42,7 +43,7 @@ export default function TemplatesPage() {
                 <td className="num">{t.params.w_t}/{t.params.w_s}/{t.params.w_x}</td><td className="num">{t.use_count}</td><td className="text-small">{fmtDateTime(t.created_at)}</td>
                 <td className="actions">
                   <ButtonLink compact to={`/app/chay?mau=${t.id}`}>Dùng mẫu</ButtonLink>{' '}
-                  <Button variant="ghost" compact iconOnly icon="edit" onClick={() => { save.reset(); setEdit(t); }}>{`Sửa mẫu ${t.name}`}</Button>
+                  <Button variant="ghost" compact iconOnly icon="edit" onClick={() => { save.reset(); setNameErr(''); setEdit(t); }}>{`Sửa mẫu ${t.name}`}</Button>
                   <Button variant="ghost" compact iconOnly icon="trash" onClick={() => setDel(t)}>{`Xóa mẫu ${t.name}`}</Button>
                 </td>
               </tr>
@@ -54,7 +55,7 @@ export default function TemplatesPage() {
         actions={<><Button variant="secondary" onClick={() => setEdit(null)}>Hủy</Button><Button type="submit" form="tpl-edit" loading={save.isPending}>Lưu</Button></>}>
         {edit && (
           <form id="tpl-edit" className="stack" onSubmit={submit} noValidate>
-            <TextField label="Tên mẫu" required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} error={err?.errors?.name} data-autofocus />
+            <TextField label="Tên mẫu" required value={edit.name} onChange={(e) => { setEdit({ ...edit, name: e.target.value }); setNameErr(''); }} error={nameErr || err?.errors?.name} maxLength={100} autoComplete="off" hint="Tối đa 100 ký tự, không trùng tên mẫu khác của bạn." data-autofocus />
             <p className="text-small text-muted">{METHOD_LABEL[edit.method]}</p>
             <div className="grid-2">
               <TextField label="ε" type="number" step="0.01" min="0" value={edit.params.eps} onChange={(e) => setP('eps', Number(e.target.value))} />

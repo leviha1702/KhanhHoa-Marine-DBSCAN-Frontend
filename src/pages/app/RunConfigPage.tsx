@@ -47,6 +47,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
   const [showK, setShowK] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const [tplName, setTplName] = useState('');
+  const [tplErr, setTplErr] = useState('');
   const [runId, setRunId] = useState<number | null>(null);
   const [templateId, setTemplateId] = useState<number | null>(null);
 
@@ -75,7 +76,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
     },
   });
   const saveTpl = useMutation({
-    mutationFn: () => templateApi.create({ name: tplName, method: f.method, params: { eps: f.eps, min_pts: f.min_pts, w_t: f.w_t, w_s: f.w_s, w_x: f.w_x, network_id: isNet ? f.network_id : null, delta: isNet ? f.delta ?? null : null } }),
+    mutationFn: () => templateApi.create({ name: tplName.trim().replace(/\s+/g, ' '), method: f.method, params: { eps: f.eps, min_pts: f.min_pts, w_t: f.w_t, w_s: f.w_s, w_x: f.w_x, network_id: isNet ? f.network_id : null, delta: isNet ? f.delta ?? null : null } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['templates'] }); setSaveOpen(false); setTplName(''); toast({ tone: 'success', title: 'Đã lưu mẫu cấu hình' }); },
   });
   const run = useQuery({ queryKey: ['run', runId], queryFn: () => runApi.get(runId!), enabled: runId != null, refetchInterval: (q) => (q.state.data && ['queued', 'running'].includes(q.state.data.status) ? 1000 : false) });
@@ -139,7 +140,7 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
           <div className="row">
             <Button type="submit" icon="run" loading={create.isPending} disabled={isNet && !readyNets.length}>Chạy</Button>
             <Button variant="secondary" icon="search" onClick={() => setShowK(true)} disabled={!CAN_KDIST} title={CAN_KDIST ? undefined : 'Gợi ý k-distance (F4.2) làm ở đợt sau'}>Gợi ý tham số</Button>
-            {CAN_TEMPLATES && <Button variant="ghost" icon="template" onClick={() => setSaveOpen(true)}>Lưu thành mẫu</Button>}
+            {CAN_TEMPLATES && <Button variant="ghost" icon="template" onClick={() => { saveTpl.reset(); setTplErr(''); setSaveOpen(true); }}>Lưu thành mẫu</Button>}
           </div>
         </form>
 
@@ -201,8 +202,8 @@ function RunConfig({ regionId, versionId }: { regionId: number; versionId: numbe
 
       <Modal open={saveOpen} title="Lưu thành mẫu cấu hình" onClose={() => setSaveOpen(false)}
         actions={<><Button variant="secondary" onClick={() => setSaveOpen(false)}>Hủy</Button><Button type="submit" form="tpl-form" loading={saveTpl.isPending}>Lưu mẫu</Button></>}>
-        <form id="tpl-form" className="stack" onSubmit={(e) => { e.preventDefault(); saveTpl.mutate(); }} noValidate>
-          <TextField label="Tên mẫu" required value={tplName} onChange={(e) => setTplName(e.target.value)} error={(saveTpl.error as ApiError | null)?.errors?.name ?? (saveTpl.error as ApiError | null)?.message} data-autofocus />
+        <form id="tpl-form" className="stack" onSubmit={(e) => { e.preventDefault(); if (!tplName.trim()) setTplErr('Vui lòng nhập tên mẫu.'); else saveTpl.mutate(); }} noValidate>
+          <TextField label="Tên mẫu" required value={tplName} onChange={(e) => { setTplName(e.target.value); setTplErr(''); }} error={tplErr || ((saveTpl.error as ApiError | null)?.errors?.name ?? (saveTpl.error as ApiError | null)?.message)} maxLength={100} autoComplete="off" placeholder="Ví dụ DBSCAN mạng lưới - mùa khô" hint="Tối đa 100 ký tự, không trùng tên mẫu khác của bạn." data-autofocus />
           <p className="text-small text-muted">{METHOD_LABEL[f.method]} · ε = {f.eps} · MinPts = {f.min_pts} · trọng số {f.w_t}/{f.w_s}/{f.w_x}{isNet && f.delta != null ? ` · Δ = ${f.delta}` : ''}</p>
         </form>
       </Modal>

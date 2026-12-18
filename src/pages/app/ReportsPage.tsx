@@ -40,7 +40,7 @@ function Reports({ regionId, versionId }: { regionId: number; versionId: number 
   const [from, setFrom] = useState('2020-01');
   const [to, setTo] = useState('2024-12');
   const list = useQuery({ queryKey: ['reports', page], queryFn: () => evalApi.reports(page), refetchInterval: (q) => (q.state.data?.data.some((r) => r.status === 'queued') ? 1000 : false) });
-  const create = useMutation({ mutationFn: () => evalApi.createReport({ region_id: regionId, name, format, sections, from, to, batch_id: batchId }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['reports'] }); toast({ tone: 'info', title: 'Đang tạo báo cáo', text: 'Báo cáo được tạo nền, tải về khi trạng thái là Sẵn sàng.' }); } });
+  const create = useMutation({ mutationFn: () => evalApi.createReport({ region_id: regionId, name: name.trim().replace(/\s+/g, ' '), format, sections, from, to, batch_id: batchId }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['reports'] }); toast({ tone: 'info', title: 'Đang tạo báo cáo', text: 'Báo cáo được tạo nền, tải về khi trạng thái là Sẵn sàng.' }); } });
   const download = useMutation({ mutationFn: (id: number) => evalApi.downloadReport(id), onSuccess: (f) => (f.encoding === 'base64' ? downloadBase64(f.filename, f.content, f.mime) : downloadText(f.filename, f.content, f.mime)), onError: (e) => toast({ tone: 'error', title: 'Không tải được', text: (e as Error).message }) });
   const err = create.error as ApiError | null;
   const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
@@ -49,7 +49,7 @@ function Reports({ regionId, versionId }: { regionId: number; versionId: number 
       <PageHeader overline="Đánh giá" title="Xuất báo cáo" code="F5.5" description="Chọn lô chạy, nội dung và định dạng; máy chủ tạo tệp trong hàng đợi, tải về qua API có kiểm quyền. Ảnh PNG từng biểu đồ, bản đồ tải ở trang So sánh, Độ ổn định, Chi tiết lần chạy." />
       <form className="panel stack" onSubmit={submit} noValidate aria-label="Tạo báo cáo">
         <div className="grid-2">
-          <TextField label="Tên báo cáo" required value={name} onChange={(e) => setName(e.target.value)} />
+          <TextField label="Tên báo cáo" value={name} onChange={(e) => setName(e.target.value)} maxLength={150} autoComplete="off" error={err?.errors?.name} hint="Tối đa 150 ký tự; để trống thì dùng tên mặc định." />
           <SelectField label="Định dạng" value={format} onChange={(e) => setFormat(e.target.value as Report['format'])}>
             <option value="pdf">PDF (cấu hình, bảng chỉ số, biểu đồ, bản đồ)</option><option value="xlsx">Excel (mỗi nội dung một trang tính)</option><option value="csv">CSV</option>
           </SelectField>
@@ -62,7 +62,7 @@ function Reports({ regionId, versionId }: { regionId: number; versionId: number 
           {err?.errors?.sections && <span className="field-error" role="alert">{err.errors.sections[0]}</span>}
         </fieldset>
         {months.data && <RangeSelect months={months.data.months} from={from} to={to} onFrom={setFrom} onTo={setTo} />}
-        {err && !err.errors?.sections && !err.errors?.batch_id && <Alert tone="danger">{err.message}</Alert>}
+        {err && !err.errors?.sections && !err.errors?.batch_id && !err.errors?.name && <Alert tone="danger">{err.message}</Alert>}
         <div className="row"><Button type="submit" icon="report" loading={create.isPending} disabled={from > to}>Tạo báo cáo</Button></div>
       </form>
       <h3 style={{ margin: '24px 0 12px' }}>Báo cáo đã tạo</h3>

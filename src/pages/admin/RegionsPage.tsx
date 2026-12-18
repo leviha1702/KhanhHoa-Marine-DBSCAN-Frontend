@@ -21,7 +21,7 @@ function RegionForm({ region, onClose }: { region: Region | null; onClose: () =>
   const [v, setV] = useState({ name: region?.name ?? '', lat_min: region?.lat_min ?? 10.5, lat_max: region?.lat_max ?? 13.5, lon_min: region?.lon_min ?? 108.8333, lon_max: region?.lon_max ?? 111.5 });
   const locked = Boolean(region?.has_data);
   const m = useMutation({
-    mutationFn: () => (region ? dataApi.updateRegion(region.id, v) : dataApi.createRegion(v)),
+    mutationFn: () => { const b = { ...v, name: v.name.trim().replace(/\s+/g, ' ') }; return region ? dataApi.updateRegion(region.id, b) : dataApi.createRegion(b); },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['regions'] }); qc.invalidateQueries({ queryKey: ['public', 'regions'] }); toast({ tone: 'success', title: region ? 'Đã lưu vùng' : 'Đã tạo vùng' }); onClose(); },
   });
   const [local, setLocal] = useState<Record<string, string>>({});
@@ -42,7 +42,7 @@ function RegionForm({ region, onClose }: { region: Region | null; onClose: () =>
       <form id="region-form" className="stack" onSubmit={submit} noValidate>
         {locked && <Alert tone="info">Vùng đã có dữ liệu: chỉ sửa được tên, không sửa tọa độ.</Alert>}
         {m.isError && !Object.keys(e).length && <Alert tone="danger">{(m.error as Error).message}</Alert>}
-        <TextField label="Tên vùng" required value={v.name} onChange={(ev) => setV({ ...v, name: ev.target.value })} error={e.name} data-autofocus />
+        <TextField label="Tên vùng" required value={v.name} onChange={(ev) => { setV({ ...v, name: ev.target.value }); setLocal(({ name: _n, ...r }) => r); }} error={e.name} maxLength={100} autoComplete="off" placeholder="Ví dụ Khánh Hòa" data-autofocus />
         <div className="grid-4">
           <TextField label="Vĩ độ min (°N)" type="number" step="0.0001" value={v.lat_min} onChange={num('lat_min')} disabled={locked} />
           <TextField label="Vĩ độ max (°N)" type="number" step="0.0001" value={v.lat_max} onChange={num('lat_max')} disabled={locked} error={e.lat_max} />
@@ -116,7 +116,7 @@ function PreviewDialog({ p, code, onCode, onClose, onConfirm, loading, error }: 
             <label className="row"><input type="radio" name="dup" checked={mode === 'overwrite'} onChange={() => setMode('overwrite')} /> Ghi đè giá trị đã có</label>
           </fieldset>
         )}
-        {!p.existing_version && <TextField label="Mã phiên bản (tùy chọn)" value={code} onChange={(e) => onCode(e.target.value)} placeholder="Ví dụ GLORYS12V1-2020-2024" />}
+        {!p.existing_version && <TextField label="Mã phiên bản (tùy chọn)" value={code} onChange={(e) => onCode(e.target.value)} maxLength={20} autoComplete="off" spellCheck={false} placeholder="Ví dụ GLORYS12V1-2020-2024" hint="Tối đa 20 ký tự; để trống thì hệ thống tự đặt." error={error?.errors?.code} />}
         <details>
           <summary className="text-small">20 dòng đầu và kết quả kiểm tra</summary>
           <div className="table-wrap" style={{ maxHeight: 260, overflow: 'auto' }}><table className="table">
@@ -162,7 +162,7 @@ function Versions({ region }: { region: Region }) {
   const downloads = useQuery({ queryKey: ['downloads', region.id], queryFn: () => dataApi.downloads(region.id), enabled: CAN_DOWNLOAD,
     refetchInterval: (q) => (q.state.data?.items.some((x) => DL_ACTIVE.includes(x.status)) ? 2000 : false) });
   const confirm = useMutation({
-    mutationFn: (mode: 'skip' | 'overwrite') => dataApi.importVersion(region.id, { upload_id: (preview.data ?? dlShown)!.upload_id, code: code || undefined, on_duplicate: mode }),
+    mutationFn: (mode: 'skip' | 'overwrite') => dataApi.importVersion(region.id, { upload_id: (preview.data ?? dlShown)!.upload_id, code: code.trim() || undefined, on_duplicate: mode }),
     onSuccess: (v) => { preview.reset(); setDlShown(null); setCode(''); inv(); toast({ tone: 'info', title: `Đang nhập phiên bản ${v.code}`, text: 'Hệ thống ghi ô lưới và số đo vào CSDL trong hàng đợi.' }); },
   });
   const activate = useMutation({ mutationFn: dataApi.activateVersion, onSuccess: () => { inv(); toast({ tone: 'success', title: 'Đã kích hoạt phiên bản dữ liệu' }); }, onError: (e) => toast({ tone: 'error', title: 'Không kích hoạt được', text: (e as Error).message }) });
