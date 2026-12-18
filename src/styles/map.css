@@ -5,10 +5,11 @@
 .map-box .leaflet-container { height: 100%; width: 100%; background: var(--color-map-bg); font-family: var(--font-sans); }
 /* Gói các lớp Leaflet (z-index 200-1000) trong một stacking context để bảng điều khiển nổi lên trên */
 .map-page .leaflet-container, .map-box .leaflet-container { z-index: 0; }
-/* Nền bản đồ tối theo DESIGN.md mục 1: làm tối ảnh nền OSM, giữ lớp dữ liệu nguyên màu */
-.map-page .leaflet-tile-pane, .map-box .leaflet-tile-pane { filter: grayscale(1) brightness(0.42) contrast(1.15); }
+/* Nền bản đồ màu OSM (đổi 2026-12-16 theo yêu cầu, trước đó làm tối đen trắng theo DESIGN.md mục 1): giữ màu để
+   nhận ra đường bờ, bãi biển, địa danh; giảm nhẹ độ bão hòa để màu cụm vẫn nổi hơn nền. */
+.map-page .leaflet-tile-pane, .map-box .leaflet-tile-pane { filter: saturate(0.8); }
 
-.map-title { position: absolute; top: var(--space-4); left: 50%; transform: translateX(-50%); z-index: var(--z-map-control); color: #fff; text-shadow: var(--shadow-text-map); text-align: center; pointer-events: none; width: max-content; max-width: calc(100% - 520px); }
+.map-title { position: absolute; top: var(--space-4); left: 50%; transform: translateX(-50%); z-index: var(--z-map-control); color: #fff; text-shadow: var(--shadow-text-map); text-align: center; pointer-events: none; width: max-content; max-width: calc(100% - 520px); background: rgba(15, 23, 42, 0.62); padding: var(--space-2) var(--space-4); border-radius: 8px; }
 .map-title .main { font-size: 28.8px; line-height: 37px; font-weight: 700; }
 .map-title .sub { font-size: 16px; line-height: 21px; font-weight: 600; }
 .legend { margin: var(--space-2) auto 0; width: 280px; max-width: 100%; }

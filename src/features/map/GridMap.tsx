@@ -17,6 +17,9 @@ export interface GridMapProps {
   label: string;
 }
 
+/** Độ đục của lớp ô: để đường bờ, địa danh trên nền OSM hiện xuyên qua (ô 1/12° sát bờ lấn lên đất tới nửa ô). */
+const CELL_OPACITY = 0.75;
+
 function CellsLayer({ grid, colors, selected, onSelect, tooltip }: Pick<GridMapProps, 'grid' | 'colors' | 'selected' | 'onSelect' | 'tooltip'>) {
   const map = useMap();
   const rects = useRef<L.Rectangle[]>([]);
@@ -25,7 +28,12 @@ function CellsLayer({ grid, colors, selected, onSelect, tooltip }: Pick<GridMapP
   cb.current = { onSelect, tooltip };
 
   useEffect(() => {
-    const renderer = L.canvas({ padding: 0.3 });
+    // Ô vẽ đặc trên canvas riêng, độ trong suốt đặt cho cả pane: chỗ hai ô phủ chồng không bị đậm thành vệt.
+    // z-index 390: trên nền (200), dưới overlayPane (400) nơi có viền ô chọn, dòng chảy, cạnh mạng lưới.
+    const pane = map.getPane('cells') ?? map.createPane('cells');
+    pane.style.zIndex = '390';
+    pane.style.opacity = String(CELL_OPACITY);
+    const renderer = L.canvas({ padding: 0.3, pane: 'cells' });
     const group = L.layerGroup().addTo(map);
     // Phủ dư 2% để không lộ khe trắng do tọa độ trong dữ liệu đã làm tròn 4 chữ số
     const h = (grid.step / 2) * 1.02;
@@ -38,7 +46,14 @@ function CellsLayer({ grid, colors, selected, onSelect, tooltip }: Pick<GridMapP
     });
     const lats = grid.cells.map((c) => c[3]), lons = grid.cells.map((c) => c[4]);
     map.fitBounds([[Math.min(...lats) - h, Math.min(...lons) - h], [Math.max(...lats) + h, Math.max(...lons) + h]], { padding: [24, 24], animate: false });
-    return () => { group.remove(); rects.current = []; };
+    // Gỡ cả renderer: không gỡ thì canvas rỗng cũ dồn lại trong pane mỗi lần dựng lại lớp ô.
+    // Gỡ chậm 1 khung: Leaflet 1.9.4 vẽ lại ngay khi fitBounds nhưng không hủy khung vẽ đã hẹn lúc thêm ô,
+    // gỡ ngay thì khung đó chạy sau khi canvas bị xóa → lỗi "reading 'clearRect'". Khung hẹn trước chạy trước khung này.
+    return () => {
+      group.remove();
+      rects.current = [];
+      requestAnimationFrame(() => { if (map.hasLayer(renderer)) map.removeLayer(renderer); });
+    };
   }, [grid, map]);
 
   useEffect(() => {
