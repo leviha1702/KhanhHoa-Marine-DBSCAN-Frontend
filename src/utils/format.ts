@@ -48,6 +48,6 @@ export const ACTION_LABEL: Record<string, string> = {
   'network.build': 'Dựng mạng lưới', 'region.create': 'Tạo vùng', 'region.update': 'Sửa vùng',
   'run.create': 'Tạo lần chạy', 'run.delete': 'Xóa lần chạy', 'run.publish': 'Công bố kết quả', 'run.unpublish': 'Hủy công bố',
   'batch.create': 'Tạo lô chạy', 'batch.cancel': 'Hủy lô chạy', 'report.create': 'Xuất báo cáo',
-  'user.create': 'Tạo tài khoản', 'user.update': 'Sửa tài khoản', 'user.role': 'Đổi vai trò', 'user.lock': 'Khóa tài khoản', 'user.unlock': 'Mở khóa tài khoản', 'user.unlock_temp': 'Gỡ khóa tạm', 'user.reset_password': 'Đặt lại mật khẩu',
+  'user.create': 'Tạo tài khoản', 'user.update': 'Sửa tài khoản', 'user.role': 'Đổi vai trò', 'user.lock': 'Khóa tài khoản', 'user.unlock': 'Mở khóa tài khoản', 'user.unlock_temp': 'Gỡ khóa tạm', 'user.reset_password': 'Đặt lại mật khẩu', 'user.delete': 'Xóa tài khoản', 'user.restore': 'Khôi phục tài khoản',
   'feedback.update': 'Xử lý phản hồi',
 };

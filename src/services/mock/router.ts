@@ -96,7 +96,7 @@ async function refreshBatch(db: MockDb, b: MockBatch) {
 // ---------- Xác thực ----------
 on('POST', '/auth/login', null, ({ db, body }) => {
   const email = String(body.email ?? '').trim().toLowerCase();
-  const user = db.users.find((u) => u.email === email);
+  const user = db.users.find((u) => u.email === email && !u.deleted_at);
   if (user?.locked_until && Date.parse(user.locked_until) > Date.now()) {
     const mins = Math.ceil((Date.parse(user.locked_until) - Date.now()) / 60000);
     throw apiError(429, `Tài khoản đang bị khóa tạm. Thử lại sau ${mins} phút.`);
@@ -407,8 +407,10 @@ on('GET', '/reports/:id/download', R, ({ db, p }) => {
 
 // ---------- Quản trị ----------
 const safeUser = ({ password: _p, ...u }: MockUser) => u;
+const liveUser = (db: MockDb, id: string) => { const u = find(db.users, id, 'tài khoản'); if (u.deleted_at) throw apiError(404, 'Không tìm thấy tài khoản.'); return u; };
 on('GET', '/users', A, ({ db, q }) => {
-  let rows = db.users.map(safeUser);
+  const deleted = q.get('status') === 'deleted';
+  let rows = db.users.filter((u) => Boolean(u.deleted_at) === deleted).map(safeUser);
   const s = q.get('search')?.toLowerCase();
   if (s) rows = rows.filter((u) => u.name.toLowerCase().includes(s) || u.email.includes(s));
   return paginate(scenario() === 'empty' ? [] : rows, q);
@@ -417,7 +419,8 @@ on('POST', '/users', A, ({ db, body, me }) => {
   const errs: Record<string, string[]> = {};
   if (!String(body.name ?? '').trim()) errs.name = ['Bắt buộc.'];
   if (!/^\S+@\S+\.\S+$/.test(String(body.email ?? ''))) errs.email = ['Email không hợp lệ.'];
-  if (db.users.some((u) => u.email === String(body.email).toLowerCase())) errs.email = ['Email đã được dùng.'];
+  const dup = db.users.find((u) => u.email === String(body.email).trim().toLowerCase());
+  if (dup) errs.email = [dup.deleted_at ? 'Email thuộc một tài khoản đã xóa. Khôi phục tài khoản đó ở bộ lọc Đã xóa thay vì tạo mới.' : 'Email đã được dùng.'];
   if (body.password && String(body.password).length < 8) errs.password = ['Mật khẩu tạm tối thiểu 8 ký tự.'];
   if (Object.keys(errs).length) throw apiError(422, 'Dữ liệu chưa hợp lệ.', errs);
   const temp = body.password ? String(body.password) : 'Tmp' + Math.random().toString(36).slice(2, 8) + '!';
@@ -426,15 +429,28 @@ on('POST', '/users', A, ({ db, body, me }) => {
   return { user: safeUser(u), temporary_password: temp };
 });
 on('PATCH', '/users/:id', A, ({ db, p, body, me }) => {
-  const u = find(db.users, p[0], 'tài khoản');
+  const u = liveUser(db, p[0]);
   if (u.id === me!.id && (body.is_active === false || (body.role && body.role !== 'admin'))) throw apiError(422, 'Không tự khóa hoặc tự hạ quyền tài khoản đang đăng nhập.');
   if (body.unlock) u.locked_until = null;
   Object.assign(u, { name: body.name ?? u.name, role: body.role ?? u.role, is_active: body.is_active ?? u.is_active });
   audit(db, me!.id, body.role ? 'user.role' : body.is_active === false ? 'user.lock' : 'user.update', 'user', u.id); save();
   return safeUser(u);
 });
-on('POST', '/users/:id/reset-password', A, ({ db, p, me }) => {
+on('DELETE', '/users/:id', A, ({ db, p, me }) => {
+  const u = liveUser(db, p[0]);
+  if (u.id === me!.id) throw apiError(422, 'Không tự xóa tài khoản đang đăng nhập.');
+  if (u.role === 'admin' && u.is_active && db.users.filter((x) => x.role === 'admin' && x.is_active && !x.deleted_at).length <= 1) throw apiError(422, 'Hệ thống phải còn ít nhất một quản trị viên đang hoạt động.');
+  u.deleted_at = now(); audit(db, me!.id, 'user.delete', 'user', u.id); save();
+  return null;
+});
+on('POST', '/users/:id/restore', A, ({ db, p, me }) => {
   const u = find(db.users, p[0], 'tài khoản');
+  if (!u.deleted_at) throw apiError(422, 'Tài khoản chưa bị xóa.');
+  u.deleted_at = null; audit(db, me!.id, 'user.restore', 'user', u.id); save();
+  return safeUser(u);
+});
+on('POST', '/users/:id/reset-password', A, ({ db, p, me }) => {
+  const u = liveUser(db, p[0]);
   const temp = 'Tmp' + Math.random().toString(36).slice(2, 8) + '!';
   u.password = temp; u.must_change_password = true; audit(db, me!.id, 'user.reset_password', 'user', u.id); save();
   return { temporary_password: temp };

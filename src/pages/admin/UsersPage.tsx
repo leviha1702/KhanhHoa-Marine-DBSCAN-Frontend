@@ -15,6 +15,8 @@ import { fmtDateTime, ROLE_LABEL } from '../../utils/format';
 
 /** F1.7 cấp lại mật khẩu thuộc đợt sau. */
 const CAN_RESET = isAvailable('POST', '/users/0/reset-password');
+/** F1.4 xóa mềm: ẩn khỏi danh sách, không đăng nhập được, khôi phục được. */
+const CAN_DELETE = isAvailable('DELETE', '/users/0');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PW_MIN = 8;
@@ -50,7 +52,10 @@ export default function UsersPage() {
   const [local, setLocal] = useState<Record<string, string>>({});
   const [temp, setTemp] = useState<{ name: string; email?: string; pw: string } | null>(null);
   const [reset, setReset] = useState<User | null>(null);
-  const users = useQuery({ queryKey: ['users', search, page], queryFn: () => adminApi.users(search, page), placeholderData: (p) => p });
+  const [view, setView] = useState<'active' | 'deleted'>('active');
+  const [del, setDel] = useState<User | null>(null);
+  const deletedView = view === 'deleted';
+  const users = useQuery({ queryKey: ['users', search, page, view], queryFn: () => adminApi.users(search, page, deletedView ? 'deleted' : undefined), placeholderData: (p) => p });
   const inv = () => qc.invalidateQueries({ queryKey: ['users'] });
   const clean = () => ({ name: v.name.trim().replace(/\s+/g, ' '), email: v.email.trim().toLowerCase(), role: v.role });
   const save = useMutation({
@@ -62,6 +67,9 @@ export default function UsersPage() {
   const set = (k: keyof typeof v, val: string) => { setV((x) => ({ ...x, [k]: val })); setLocal(({ [k]: _drop, ...rest }) => rest); };
   const toggle = useMutation({ mutationFn: (u: User) => adminApi.updateUser(u.id, { is_active: !u.is_active }), onSuccess: (u) => { inv(); toast({ tone: 'info', title: u.is_active ? 'Đã mở khóa tài khoản' : 'Đã khóa tài khoản' }); }, onError: (e) => toast({ tone: 'error', title: 'Không thực hiện được', text: (e as Error).message }) });
   const unlock = useMutation({ mutationFn: (u: User) => adminApi.updateUser(u.id, { unlock: true }), onSuccess: () => { inv(); toast({ tone: 'info', title: 'Đã gỡ khóa tạm' }); }, onError: (e) => toast({ tone: 'error', title: 'Không thực hiện được', text: (e as Error).message }) });
+  const fail = (e: unknown) => toast({ tone: 'error', title: 'Không thực hiện được', text: (e as Error).message });
+  const remove = useMutation({ mutationFn: (u: User) => adminApi.deleteUser(u.id), onSuccess: (_r, u) => { setDel(null); inv(); toast({ tone: 'success', title: `Đã xóa tài khoản ${u.name}`, text: 'Xem hoặc khôi phục ở bộ lọc Đã xóa.' }); }, onError: (e) => { setDel(null); fail(e); } });
+  const restore = useMutation({ mutationFn: (u: User) => adminApi.restoreUser(u.id), onSuccess: (u) => { inv(); toast({ tone: 'success', title: `Đã khôi phục tài khoản ${u.name}`, text: u.is_active ? undefined : 'Tài khoản vẫn đang khóa như trước khi xóa.' }); }, onError: fail });
   const resetPw = useMutation({ mutationFn: (u: User) => adminApi.resetPassword(u.id), onSuccess: (r, u) => { setReset(null); setTemp({ name: u.name, pw: r.temporary_password }); } });
   const err = save.error as ApiError | null;
   const fe = (k: string) => local[k] ?? err?.errors?.[k];
@@ -81,25 +89,39 @@ export default function UsersPage() {
   return (
     <div className="page">
       <PageHeader overline="Quản trị" title="Tài khoản và phân quyền" code={CAN_RESET ? 'F1.4 · F1.5 · F1.7' : 'F1.4 · F1.5'}
-        description="Tài khoản không xóa, chỉ khóa: lần chạy, bản công bố và nhật ký vẫn giữ người thực hiện để truy vết và tái lập. Tài khoản bị khóa không đăng nhập được, phiên đang mở bị hủy; mở khóa lại bất cứ lúc nào." actions={<Button icon="plus" onClick={() => open(null)}>Thêm tài khoản</Button>} />
+        description={CAN_DELETE
+          ? 'Khóa: tạm chặn đăng nhập, vẫn hiện trong danh sách. Xóa: ẩn tài khoản và hủy mọi phiên, nhưng chỉ là xóa mềm: lần chạy, bản công bố, nhật ký vẫn giữ tên người thực hiện; khôi phục được ở bộ lọc Đã xóa.'
+          : 'Tài khoản không xóa, chỉ khóa: lần chạy, bản công bố và nhật ký vẫn giữ người thực hiện để truy vết và tái lập. Tài khoản bị khóa không đăng nhập được, phiên đang mở bị hủy; mở khóa lại bất cứ lúc nào.'} actions={<Button icon="plus" onClick={() => open(null)}>Thêm tài khoản</Button>} />
       <div className="section-band row" style={{ marginBottom: 16 }} role="search">
         <TextField label="Tìm theo tên hoặc email" type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Nhập tên hoặc email" />
+        {CAN_DELETE && (
+          <SelectField label="Hiển thị" value={view} onChange={(e) => { setView(e.target.value as 'active' | 'deleted'); setPage(1); }}>
+            <option value="active">Tài khoản đang dùng</option><option value="deleted">Đã xóa</option>
+          </SelectField>
+        )}
       </div>
-      <QueryState query={users} loading={<SkeletonRows cols={6} />} isEmpty={(d) => !d.data.length} empty={<Empty title={search ? 'Không tìm thấy tài khoản' : 'Chưa có tài khoản'} />}>
+      <QueryState query={users} loading={<SkeletonRows cols={6} />} isEmpty={(d) => !d.data.length} empty={<Empty title={search ? 'Không tìm thấy tài khoản' : deletedView ? 'Chưa xóa tài khoản nào' : 'Chưa có tài khoản'} />}>
         {(d) => (
           <>
             <div className="table-wrap"><table className="table">
-              <thead><tr><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>Trạng thái</th><th>Tạo lúc</th><th className="actions"><span className="sr-only">Thao tác</span></th></tr></thead>
+              <thead><tr><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>Trạng thái</th><th>{deletedView ? 'Xóa lúc' : 'Tạo lúc'}</th><th className="actions"><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>{d.data.map((u) => (
                 <tr key={u.id}>
                   <td>{u.name}{u.id === me?.id && <span className="text-small text-muted"> (bạn)</span>}</td><td className="mono text-small">{u.email}</td><td>{ROLE_LABEL[u.role]}</td>
-                  <td>{!u.is_active ? <Badge tone="danger">Đã khóa</Badge> : lockedNow(u) ? <Badge tone="warning">Khóa tạm</Badge> : <Badge tone="success">Hoạt động</Badge>}</td>
-                  <td className="text-small">{fmtDateTime(u.created_at)}</td>
+                  <td>{u.deleted_at ? <Badge tone="neutral">Đã xóa</Badge> : !u.is_active ? <Badge tone="danger">Đã khóa</Badge> : lockedNow(u) ? <Badge tone="warning">Khóa tạm</Badge> : <Badge tone="success">Hoạt động</Badge>}</td>
+                  <td className="text-small">{fmtDateTime(u.deleted_at ?? u.created_at)}</td>
                   <td className="actions">
-                    <Button variant="ghost" compact iconOnly icon="edit" onClick={() => open(u)}>{`Sửa ${u.name}`}</Button>
-                    {lockedNow(u) && <Button variant="ghost" compact onClick={() => unlock.mutate(u)}>Gỡ khóa tạm</Button>}
-                    {CAN_RESET && <Button variant="ghost" compact onClick={() => setReset(u)}>Đặt lại mật khẩu</Button>}
-                    <Button variant="secondary" compact disabled={u.id === me?.id} onClick={() => toggle.mutate(u)}>{u.is_active ? 'Khóa' : 'Mở khóa'}</Button>
+                    {u.deleted_at ? (
+                      <Button variant="secondary" compact icon="refresh" loading={restore.isPending && restore.variables?.id === u.id} onClick={() => restore.mutate(u)}>Khôi phục</Button>
+                    ) : (
+                      <>
+                        <Button variant="ghost" compact iconOnly icon="edit" onClick={() => open(u)}>{`Sửa ${u.name}`}</Button>
+                        {lockedNow(u) && <Button variant="ghost" compact onClick={() => unlock.mutate(u)}>Gỡ khóa tạm</Button>}
+                        {CAN_RESET && <Button variant="ghost" compact onClick={() => setReset(u)}>Đặt lại mật khẩu</Button>}
+                        <Button variant="secondary" compact disabled={u.id === me?.id} onClick={() => toggle.mutate(u)}>{u.is_active ? 'Khóa' : 'Mở khóa'}</Button>
+                        {CAN_DELETE && <Button variant="ghost" compact iconOnly icon="trash" disabled={u.id === me?.id} onClick={() => setDel(u)}>{`Xóa ${u.name}`}</Button>}
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}</tbody>
@@ -129,6 +151,9 @@ export default function UsersPage() {
       </Modal>
       <ConfirmDialog open={reset != null} title={`Đặt lại mật khẩu cho ${reset?.name}?`} message="Mật khẩu hiện tại hết hiệu lực; người dùng nhận mật khẩu tạm và phải đổi ở lần đăng nhập kế tiếp." confirmLabel="Cấp mật khẩu tạm"
         loading={resetPw.isPending} onConfirm={() => resetPw.mutate(reset!)} onClose={() => setReset(null)} />
+      <ConfirmDialog open={del != null} title={`Xóa tài khoản ${del?.name}?`} danger confirmLabel="Xóa tài khoản" loading={remove.isPending}
+        message={<>Tài khoản <span className="mono">{del?.email}</span> bị ẩn khỏi danh sách, mọi phiên đăng nhập bị hủy và không đăng nhập lại được. Lần chạy, bản công bố, nhật ký vẫn giữ tên người này. Khôi phục được ở bộ lọc <b>Đã xóa</b>; email không dùng lại được để tạo tài khoản mới.</>}
+        onConfirm={() => remove.mutate(del!)} onClose={() => setDel(null)} />
       {temp && <TempPassword value={temp.pw} name={temp.name} email={temp.email} onClose={() => setTemp(null)} />}
     </div>
   );

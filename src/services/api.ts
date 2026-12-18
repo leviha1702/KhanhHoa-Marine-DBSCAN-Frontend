@@ -113,10 +113,12 @@ export const evalApi = {
 };
 
 export const adminApi = {
-  users: (search: string, page: number) => api.get<Page<User>>(`/users${qs({ search, page })}`),
+  users: (search: string, page: number, status?: 'deleted') => api.get<Page<User>>(`/users${qs({ search, page, status })}`),
   userOptions: () => api.get<Page<User>>('/users?per_page=100'),
   createUser: (b: { name: string; email: string; role: User['role']; password?: string }) => api.post<{ user: User; temporary_password: string }>('/users', b),
   updateUser: (id: number, b: Partial<User> & { unlock?: boolean }) => api.patch<User>(`/users/${id}`, b),
+  deleteUser: (id: number) => api.del<null>(`/users/${id}`),
+  restoreUser: (id: number) => api.post<User>(`/users/${id}/restore`),
   resetPassword: (id: number) => api.post<{ temporary_password: string }>(`/users/${id}/reset-password`),
   auditLogs: (f: { action: string; user_id: string; from: string; to: string }, page: number) => api.get<Page<AuditLog>>(`/audit-logs${qs({ ...f, page })}`),
   feedbacks: (f: { type: string; status: string; from: string; to: string }, page: number) => api.get<Page<Feedback>>(`/feedbacks${qs({ ...f, page })}`),

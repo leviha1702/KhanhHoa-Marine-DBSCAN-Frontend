@@ -19,7 +19,7 @@ export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 const STAGE_APIS: [Method, RegExp][] = [
   ['POST', /^\/auth\/(login|logout|change-password)$/],
   ['GET', /^\/auth\/(me|session)$/],
-  ['GET', /^\/users$/], ['POST', /^\/users$/], ['GET', /^\/users\/\d+$/], ['PATCH', /^\/users\/\d+$/],
+  ['GET', /^\/users$/], ['POST', /^\/users$/], ['GET', /^\/users\/\d+$/], ['PATCH', /^\/users\/\d+$/], ['DELETE', /^\/users\/\d+$/], ['POST', /^\/users\/\d+\/restore$/],
   ['GET', /^\/regions$/], ['POST', /^\/regions$/], ['GET', /^\/regions\/\d+$/], ['PATCH', /^\/regions\/\d+$/],
   ['GET', /^\/regions\/\d+\/dataset-versions$/], ['POST', /^\/regions\/\d+\/dataset-versions(\/preview)?$/],
   ['GET', /^\/regions\/\d+\/downloads(\/[0-9a-f-]{36})?$/], ['POST', /^\/regions\/\d+\/downloads$/],

@@ -16,6 +16,8 @@ export interface User {
   locked_until: string | null;
   must_change_password?: boolean;
   created_at: string;
+  /** Xóa mềm (F1.4): khác null là đã xóa, khôi phục được. */
+  deleted_at?: string | null;
 }
 export interface Me extends User { must_change_password: boolean }
 
