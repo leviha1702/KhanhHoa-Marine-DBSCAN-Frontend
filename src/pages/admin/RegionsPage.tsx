@@ -140,6 +140,7 @@ function ImportSummary({ v }: { v: DatasetVersion }) {
     <span className="text-small text-muted">
       Mới {fmtInt(r.inserted_rows)} · cập nhật {fmtInt(r.updated_rows)} · giữ nguyên {fmtInt(r.unchanged_rows)}
       {r.skipped_rows ? ` · bỏ qua ${fmtInt(r.skipped_rows)}` : ''} · {fmtMs(r.duration_ms)}
+      {r.auto_network_id ? ` · tự dựng mạng lưới #${r.auto_network_id} (8 hướng, h=1)` : ''}
     </span>
   );
 }

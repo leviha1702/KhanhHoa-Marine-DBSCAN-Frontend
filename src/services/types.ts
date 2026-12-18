@@ -61,6 +61,8 @@ export interface ImportReport {
   observations_total?: number;
   cells_in_region?: number;
   duration_ms?: number;
+  /** N9: mạng lưới mặc định tự dựng sau lần nhập đầu của vùng; null nếu vùng đã có mạng lưới. */
+  auto_network_id?: number | null;
   message?: string;
 }
 
