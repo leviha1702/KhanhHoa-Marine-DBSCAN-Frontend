@@ -289,6 +289,14 @@ on('POST', '/regions/:id/networks', A, ({ db, p, body, me }) => {
   return n;
 });
 on('GET', '/networks/:id', RA, ({ db, p }) => find(db.networks, p[0], 'mạng lưới'));
+on('DELETE', '/networks/:id', A, ({ db, p, me }) => {
+  const n = find(db.networks, p[0], 'mạng lưới');
+  if (n.status === 'building') throw apiError(409, 'Mạng lưới đang dựng. Chờ dựng xong rồi xóa.');
+  const used = db.runs.filter((r) => r.network_id === n.id).length;
+  if (used) throw apiError(409, `Mạng lưới đang được ${used} lần chạy dùng (để tái lập kết quả). Xóa các lần chạy, lô đó trước.`);
+  db.networks = db.networks.filter((x) => x.id !== n.id); audit(db, me!.id, 'network.delete', 'grid_network', n.id); save();
+  return { ok: true };
+});
 on('GET', '/networks/:id/edges', RA, async ({ db, p }) => {
   const net = find(db.networks, p[0], 'mạng lưới');
   const grid = await loadGrid();
@@ -384,6 +392,17 @@ on('POST', '/batches/:id/cancel', R, async ({ db, p, me }) => {
   b.status = 'cancelled'; b.cancelled_at_done = b.done_runs; audit(db, me!.id, 'batch.cancel', 'run_batch', b.id); save();
   return b;
 });
+on('DELETE', '/batches/:id', R, async ({ db, p, me }) => {
+  const b = find(db.batches, p[0], 'lô'); await refreshBatch(db, b);
+  if (b.user_id !== me!.id) throw apiError(403, 'Chỉ xóa được lô của chính mình.');
+  if (b.status === 'running' || b.status === 'queued') throw apiError(409, 'Lô đang chạy. Hủy lô trước rồi xóa.');
+  const runs = db.runs.filter((r) => r.batch_id === b.id);
+  const pub = runs.filter((r) => r.is_published).length;
+  if (pub) throw apiError(409, `Lô có ${pub} lần chạy đã công bố. Hủy công bố trước rồi xóa.`);
+  db.runs = db.runs.filter((r) => r.batch_id !== b.id); db.batches = db.batches.filter((x) => x.id !== b.id);
+  audit(db, me!.id, 'batch.delete', 'run_batch', b.id); save();
+  return { deleted_runs: runs.length, kept_runs: 0 };
+});
 
 // ---------- Mẫu cấu hình ----------
 on('GET', '/config-templates', R, ({ db, me }) => (scenario() === 'empty' ? [] : db.templates.filter((t) => t.user_id === me!.id)));
@@ -411,6 +430,12 @@ on('POST', '/reports', R, ({ db, body, me }) => {
   const r = { id: nextId(db, 'reports'), name: body.name || 'Báo cáo', format: body.format, status: 'queued' as const, created_at: now(), created_ts: Date.now() };
   db.reports.push(r); audit(db, me!.id, 'report.create', 'report', r.id); save();
   return r;
+});
+on('DELETE', '/reports/:id', R, ({ db, p, me }) => {
+  const r = find(db.reports, p[0], 'báo cáo');
+  if (r.status === 'queued') throw apiError(409, 'Báo cáo đang được tạo, chờ xong rồi xóa.');
+  db.reports = db.reports.filter((x) => x.id !== r.id); audit(db, me!.id, 'report.delete', 'report', r.id); save();
+  return { ok: true };
 });
 on('GET', '/reports/:id/download', R, ({ db, p }) => {
   const r = find(db.reports, p[0], 'báo cáo');
@@ -503,6 +528,11 @@ on('PATCH', '/feedbacks/:id', A, ({ db, p, body, me }) => {
   audit(db, me!.id, 'feedback.update', 'feedback', f.id); save();
   return f;
 });
+on('DELETE', '/feedbacks/:id', A, ({ db, p, me }) => {
+  const f = find(db.feedbacks, p[0], 'phản hồi');
+  db.feedbacks = db.feedbacks.filter((x) => x.id !== f.id); audit(db, me!.id, 'feedback.delete', 'feedback', f.id); save();
+  return { ok: true };
+});
 
 // ---------- Thông báo ----------
 on('GET', '/notifications', RA, ({ db, me, q }) => paginate(scenario() === 'empty' ? [] : db.notifications.filter((n) => n.user_id === me!.id), q));
@@ -513,6 +543,17 @@ on('GET', '/notifications/unread-count', RA, async ({ db, me }) => {
 });
 on('POST', '/notifications/read-all', RA, ({ db, me }) => { db.notifications.filter((n) => n.user_id === me!.id).forEach((n) => { n.read_at ??= now(); }); save(); return { ok: true }; });
 on('POST', '/notifications/:id/read', RA, ({ db, p }) => { const n = find(db.notifications, p[0], 'thông báo'); n.read_at ??= now(); save(); return n; });
+on('DELETE', '/notifications', RA, ({ db, me }) => {
+  const before = db.notifications.length;
+  db.notifications = db.notifications.filter((n) => n.user_id !== me!.id || !n.read_at); save();
+  return { deleted: before - db.notifications.length };
+});
+on('DELETE', '/notifications/:id', RA, ({ db, p, me }) => {
+  const n = find(db.notifications, p[0], 'thông báo');
+  if (n.user_id !== me!.id) throw apiError(404, 'Không tìm thấy thông báo.');
+  db.notifications = db.notifications.filter((x) => x.id !== n.id); save();
+  return { ok: true };
+});
 
 // ---------- Điểm vào ----------
 export async function mockRequest<T>(method: HttpMethod, url: string, body?: unknown): Promise<T> {

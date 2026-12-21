@@ -3,6 +3,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { SelectField, TextField } from '../../components/Field';
+import { ConfirmDialog } from '../../components/Modal';
 import { PageHeader, Stat } from '../../components/Page';
 import { Alert, Empty, ErrorState, Loading, QueryState, SkeletonRows } from '../../components/States';
 import { useToast } from '../../components/Toast';
@@ -11,7 +12,7 @@ import { GridMap } from '../../features/map/GridMap';
 import { useGrid, useMonths } from '../../features/map/useMapData';
 import { RegionGate } from '../../features/region/RegionGate';
 import { dataApi } from '../../services/api';
-import type { ApiError } from '../../services/types';
+import type { ApiError, GridNetwork } from '../../services/types';
 import { fmt, fmtDateTime, fmtInt, fmtMonth } from '../../utils/format';
 
 /** S13 - F3.1-F3.3 dựng mạng lưới (quản trị), F3.4 xem mạng lưới trên bản đồ. */
@@ -26,6 +27,7 @@ function Networks({ regionId }: { regionId: number }) {
   const grid = useGrid(regionId);
   const nets = useQuery({ queryKey: ['networks', regionId], queryFn: () => dataApi.networks(regionId), refetchInterval: (q) => (q.state.data?.some((n) => n.status === 'building') ? 1000 : false) });
   const [view, setView] = useState<number | null>(null);
+  const [del, setDel] = useState<GridNetwork | null>(null);
   const [conn, setConn] = useState<4 | 8>(4);
   const [h, setH] = useState(2);
   const current = nets.data?.find((n) => n.id === view) ?? nets.data?.find((n) => n.status === 'ready');
@@ -43,6 +45,11 @@ function Networks({ regionId }: { regionId: number }) {
   }, [weights.data]);
   const weightMonth = w.month || months.data?.months.at(-1) || '';
   const build = useMutation({ mutationFn: () => dataApi.buildNetwork(regionId, { connectivity: conn, h }), onSuccess: (n) => { qc.invalidateQueries({ queryKey: ['networks'] }); setView(n.id); toast({ tone: 'info', title: `Đang dựng mạng lưới #${n.id}` }); } });
+  const remove = useMutation({
+    mutationFn: (id: number) => dataApi.deleteNetwork(id),
+    onSuccess: (_, id) => { qc.invalidateQueries({ queryKey: ['networks'] }); setDel(null); if (view === id) setView(null); toast({ tone: 'success', title: `Đã xóa mạng lưới #${id}` }); },
+    onError: (e) => { setDel(null); toast({ tone: 'error', title: 'Không xóa được mạng lưới', text: (e as Error).message }); },
+  });
   const colors = useMemo(() => grid.data?.cells.map(() => '#27273F') ?? null, [grid.data]);
   const submit = (e: FormEvent) => { e.preventDefault(); build.mutate(); };
   return (
@@ -66,7 +73,10 @@ function Networks({ regionId }: { regionId: number }) {
                   <td className="mono">#{n.id}</td><td>{n.connectivity} hướng</td><td className="num">{n.h}</td><td className="num">{fmtInt(n.node_count)}</td><td className="num">{fmtInt(n.edge_count)}</td>
                   <td>{n.status === 'ready' ? <Badge tone="success">Sẵn sàng</Badge> : n.status === 'building' ? <Badge tone="warning">Đang dựng</Badge> : <span title={n.message ?? undefined}><Badge tone="danger">Lỗi</Badge></span>}</td>
                   <td className="text-small">{fmtDateTime(n.created_at)}</td>
-                  <td className="actions"><Button variant="secondary" compact disabled={n.status !== 'ready'} onClick={() => setView(n.id)} aria-pressed={n.id === current?.id}>Xem trên bản đồ</Button></td>
+                  <td className="actions">
+                    <Button variant="secondary" compact disabled={n.status !== 'ready'} onClick={() => setView(n.id)} aria-pressed={n.id === current?.id}>Xem trên bản đồ</Button>
+                    {is('admin') && n.status !== 'building' && <>{' '}<Button variant="ghost" compact iconOnly icon="trash" onClick={() => setDel(n)}>{`Xóa mạng lưới ${n.id}`}</Button></>}
+                  </td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -103,6 +113,9 @@ function Networks({ regionId }: { regionId: number }) {
           </div>
         )}
       </QueryState>
+      <ConfirmDialog open={del != null} title={`Xóa mạng lưới #${del?.id}?`} confirmLabel="Xóa mạng lưới" danger loading={remove.isPending}
+        message="Xóa mạng lưới cùng toàn bộ cạnh. Mạng lưới đã được lần chạy nào dùng thì không xóa được (để tái lập kết quả): xóa các lần chạy, lô đó trước."
+        onConfirm={() => remove.mutate(del!.id)} onClose={() => setDel(null)} />
     </div>
   );
 }

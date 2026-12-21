@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/Modal';
 import { PageHeader, Pagination } from '../../components/Page';
 import { Empty, QueryState, SkeletonRows } from '../../components/States';
+import { useToast } from '../../components/Toast';
 import { notificationApi } from '../../services/api';
 import { fmtDateTime } from '../../utils/format';
 
@@ -17,9 +19,21 @@ export default function NotificationsPage() {
   const list = useQuery({ queryKey: ['notifications', 'list', page], queryFn: () => notificationApi.list(page) });
   const read = useMutation({ mutationFn: notificationApi.read, onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
   const readAll = useMutation({ mutationFn: notificationApi.readAll, onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
+  const toast = useToast();
+  const [clearOpen, setClearOpen] = useState(false);
+  const fail = (e: unknown) => toast({ tone: 'error', title: 'Không xóa được thông báo', text: (e as Error).message });
+  const remove = useMutation({ mutationFn: notificationApi.remove, onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }), onError: fail });
+  const removeRead = useMutation({
+    mutationFn: notificationApi.removeRead,
+    onSuccess: (r) => { qc.invalidateQueries({ queryKey: ['notifications'] }); setClearOpen(false); setPage(1); toast({ tone: 'success', title: `Đã xóa ${r.deleted} thông báo đã đọc` }); },
+    onError: (e) => { setClearOpen(false); fail(e); },
+  });
   return (
     <div className="page">
-      <PageHeader title="Thông báo" code="F1.10" description="Lô chạy xong, lần chạy lỗi, phản hồi được xử lý." actions={<Button variant="secondary" onClick={() => readAll.mutate()} loading={readAll.isPending}>Đánh dấu đã đọc hết</Button>} />
+      <PageHeader title="Thông báo" code="F1.10" description="Lô chạy xong, lần chạy lỗi, phản hồi được xử lý." actions={<>
+        <Button variant="secondary" onClick={() => readAll.mutate()} loading={readAll.isPending}>Đánh dấu đã đọc hết</Button>
+        <Button variant="secondary" icon="trash" onClick={() => setClearOpen(true)}>Xóa thông báo đã đọc</Button>
+      </>} />
       <QueryState query={list} loading={<SkeletonRows cols={3} />} isEmpty={(d) => !d.data.length} empty={<Empty title="Chưa có thông báo" />}>
         {(d) => (
           <>
@@ -30,6 +44,7 @@ export default function NotificationsPage() {
                   <Link to={n.link} onClick={() => !n.read_at && read.mutate(n.id)} style={{ fontWeight: n.read_at ? 400 : 600, flex: 1 }}>{n.title}</Link>
                   <span className="text-small text-muted">{fmtDateTime(n.created_at)}</span>
                   {!n.read_at && <Button variant="ghost" compact onClick={() => read.mutate(n.id)}>Đã đọc</Button>}
+                  <Button variant="ghost" compact iconOnly icon="trash" loading={remove.isPending && remove.variables === n.id} onClick={() => remove.mutate(n.id)}>{`Xóa thông báo: ${n.title}`}</Button>
                 </li>
               ))}
             </ul>
@@ -37,6 +52,8 @@ export default function NotificationsPage() {
           </>
         )}
       </QueryState>
+      <ConfirmDialog open={clearOpen} title="Xóa mọi thông báo đã đọc?" confirmLabel="Xóa" danger loading={removeRead.isPending}
+        message="Chỉ xóa thông báo bạn đã đọc; thông báo chưa đọc được giữ lại." onConfirm={() => removeRead.mutate()} onClose={() => setClearOpen(false)} />
     </div>
   );
 }

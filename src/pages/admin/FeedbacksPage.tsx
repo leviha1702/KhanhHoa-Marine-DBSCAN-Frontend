@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { Badge, StatusBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Checkbox, SelectField, TextareaField, TextField } from '../../components/Field';
-import { Modal } from '../../components/Modal';
+import { ConfirmDialog, Modal } from '../../components/Modal';
 import { PageHeader, Pagination } from '../../components/Page';
 import { Alert, Empty, QueryState, SkeletonRows } from '../../components/States';
 import { useToast } from '../../components/Toast';
@@ -20,6 +20,14 @@ export default function FeedbacksPage() {
   const [f, setF] = useState(EMPTY);
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<Feedback | null>(null);
+  const [del, setDel] = useState<Feedback | null>(null);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const remove = useMutation({
+    mutationFn: (id: number) => adminApi.deleteFeedback(id),
+    onSuccess: (_, id) => { qc.invalidateQueries({ queryKey: ['feedbacks'] }); setDel(null); toast({ tone: 'success', title: `Đã xóa phản hồi #${id}` }); },
+    onError: (e) => { setDel(null); toast({ tone: 'error', title: 'Không xóa được phản hồi', text: (e as Error).message }); },
+  });
   const badRange = !!f.from && !!f.to && f.from > f.to;
   const q = useQuery({ queryKey: ['feedbacks', f, page], queryFn: () => adminApi.feedbacks(f, page), placeholderData: (p) => p, enabled: !badRange });
   const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) => { setF((x) => ({ ...x, [k]: e.target.value })); setPage(1); };
@@ -53,7 +61,10 @@ export default function FeedbacksPage() {
                   <td className="text-long">{x.content.length > 140 ? `${x.content.slice(0, 140)}…` : x.content}
                     {(x.image_count ?? 0) > 0 && <div className="text-small text-muted">{x.image_count} ảnh</div>}</td>
                   <td><StatusBadge map={FEEDBACK_STATUS} value={x.status} />{x.in_roadmap && <> <Badge tone="info">Roadmap</Badge></>}</td>
-                  <td className="actions"><Button variant="secondary" compact onClick={() => setOpen(x)}>{`Xem phản hồi #${x.id}`}</Button></td>
+                  <td className="actions">
+                    <Button variant="secondary" compact onClick={() => setOpen(x)}>{`Xem phản hồi #${x.id}`}</Button>{' '}
+                    <Button variant="ghost" compact iconOnly icon="trash" onClick={() => setDel(x)}>{`Xóa phản hồi #${x.id}`}</Button>
+                  </td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -62,6 +73,9 @@ export default function FeedbacksPage() {
         )}
       </QueryState>
       {open && <Detail fb={open} onClose={() => setOpen(null)} />}
+      <ConfirmDialog open={del != null} title={`Xóa phản hồi #${del?.id}?`} confirmLabel="Xóa phản hồi" danger loading={remove.isPending}
+        message="Xóa nội dung phản hồi và ảnh đính kèm. Dùng cho phản hồi rác, trùng hoặc đã xử lý xong không cần lưu. Không hoàn tác được."
+        onConfirm={() => remove.mutate(del!.id)} onClose={() => setDel(null)} />
     </div>
   );
 }

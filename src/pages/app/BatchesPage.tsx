@@ -40,6 +40,7 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
   const usesNet = methods.some((m) => m.startsWith('network'));
   const netId = networkId ?? readyNets[0]?.id ?? null;
   const [cancelId, setCancelId] = useState<number | null>(null);
+  const [delId, setDelId] = useState<number | null>(null);
   const list = useQuery({
     queryKey: ['batches', page], queryFn: () => batchApi.list(page),
     refetchInterval: (q) => (q.state.data?.data.some((b) => b.status === 'running' || b.status === 'queued') ? 1000 : false),
@@ -53,6 +54,14 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
     mutationFn: (id: number) => batchApi.cancel(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['batches'] }); setCancelId(null); toast({ tone: 'info', title: 'Đã hủy lô' }); },
     onError: (e) => { setCancelId(null); toast({ tone: 'error', title: 'Không hủy được lô', text: (e as Error).message }); },
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => batchApi.remove(id),
+    onSuccess: (r, id) => {
+      qc.invalidateQueries({ queryKey: ['batches'] }); qc.invalidateQueries({ queryKey: ['runs'] }); setDelId(null);
+      toast({ tone: 'success', title: `Đã xóa lô #${id}`, text: `Xóa ${r.deleted_runs} lần chạy${r.kept_runs ? `; giữ ${r.kept_runs} lần chạy lô khác đang dùng lại` : ''}.` });
+    },
+    onError: (e) => { setDelId(null); toast({ tone: 'error', title: 'Không xóa được lô', text: (e as Error).message }); },
   });
   const all = months.data?.months ?? [];
   const n = all.filter((m) => m >= from && m <= to).length * methods.length;
@@ -124,7 +133,9 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
                         </td>
                         <td><StatusBadge map={BATCH_STATUS} value={b.status} /></td>
                         <td className="text-small">{fmtDateTime(b.created_at)}</td>
-                        <td className="actions">{(b.status === 'running' || b.status === 'queued') && <Button variant="secondary" compact onClick={() => setCancelId(b.id)}>Hủy lô</Button>}</td>
+                        <td className="actions">{b.status === 'running' || b.status === 'queued'
+                          ? <Button variant="secondary" compact onClick={() => setCancelId(b.id)}>Hủy lô</Button>
+                          : <Button variant="ghost" compact iconOnly icon="trash" onClick={() => setDelId(b.id)}>{`Xóa lô ${b.id}`}</Button>}</td>
                       </tr>
                     );
                   })}
@@ -137,6 +148,9 @@ function Batches({ regionId, versionId }: { regionId: number; versionId: number 
       </QueryState>
       <ConfirmDialog open={cancelId != null} title={`Hủy lô #${cancelId}?`} message="Các lần chạy đã xong vẫn được giữ; các lần chạy còn lại trong hàng đợi sẽ bị bỏ qua." confirmLabel="Hủy lô" danger
         loading={cancel.isPending} onConfirm={() => cancel.mutate(cancelId!)} onClose={() => setCancelId(null)} />
+      <ConfirmDialog open={delId != null} title={`Xóa lô #${delId}?`} confirmLabel="Xóa lô" danger loading={remove.isPending}
+        message="Xóa lô cùng các lần chạy và kết quả phân cụm của lô. Lần chạy mà lô khác đang dùng lại được giữ. Lô có lần chạy đã công bố thì phải hủy công bố trước. Không hoàn tác được."
+        onConfirm={() => remove.mutate(delId!)} onClose={() => setDelId(null)} />
     </div>
   );
 }

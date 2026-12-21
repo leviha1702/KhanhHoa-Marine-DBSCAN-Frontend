@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Checkbox, SelectField, TextField } from '../../components/Field';
+import { ConfirmDialog } from '../../components/Modal';
 import { PageHeader, Pagination } from '../../components/Page';
 import { Alert, Empty, QueryState, SkeletonRows } from '../../components/States';
 import { useToast } from '../../components/Toast';
@@ -39,8 +40,14 @@ function Reports({ regionId, versionId }: { regionId: number; versionId: number 
   const [batchId, setBatchId] = useState<number | null>(null);
   const [from, setFrom] = useState('2020-01');
   const [to, setTo] = useState('2024-12');
+  const [del, setDel] = useState<Report | null>(null);
   const list = useQuery({ queryKey: ['reports', page], queryFn: () => evalApi.reports(page), refetchInterval: (q) => (q.state.data?.data.some((r) => r.status === 'queued') ? 1000 : false) });
   const create = useMutation({ mutationFn: () => evalApi.createReport({ region_id: regionId, name: name.trim().replace(/\s+/g, ' '), format, sections, from, to, batch_id: batchId }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['reports'] }); toast({ tone: 'info', title: 'Đang tạo báo cáo', text: 'Báo cáo được tạo nền, tải về khi trạng thái là Sẵn sàng.' }); } });
+  const remove = useMutation({
+    mutationFn: (id: number) => evalApi.deleteReport(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['reports'] }); setDel(null); toast({ tone: 'success', title: 'Đã xóa báo cáo' }); },
+    onError: (e) => { setDel(null); toast({ tone: 'error', title: 'Không xóa được báo cáo', text: (e as Error).message }); },
+  });
   const download = useMutation({ mutationFn: (id: number) => evalApi.downloadReport(id), onSuccess: (f) => (f.encoding === 'base64' ? downloadBase64(f.filename, f.content, f.mime) : downloadText(f.filename, f.content, f.mime)), onError: (e) => toast({ tone: 'error', title: 'Không tải được', text: (e as Error).message }) });
   const err = create.error as ApiError | null;
   const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
@@ -70,14 +77,15 @@ function Reports({ regionId, versionId }: { regionId: number; versionId: number 
         {(d) => (
           <>
             <div className="table-wrap"><table className="table">
-              <thead><tr><th>Tên</th><th>Định dạng</th><th>Nội dung</th><th>Trạng thái</th><th>Tạo lúc</th><th className="actions"><span className="sr-only">Tải về</span></th></tr></thead>
+              <thead><tr><th>Tên</th><th>Định dạng</th><th>Nội dung</th><th>Trạng thái</th><th>Tạo lúc</th><th className="actions"><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>{d.data.map((r) => (
                 <tr key={r.id}>
                   <td>{r.name}{r.batch_id ? <div className="text-small text-muted">Lô #{r.batch_id}{r.from ? ` · ${r.from} đến ${r.to}` : ''}</div> : null}</td><td className="mono">{r.format.toUpperCase()}{r.size ? <div className="text-small text-muted">{fmtSize(r.size)}</div> : null}</td>
                   <td className="text-small">{r.sections?.map((s) => SECTION_LABEL[s] ?? s).join(', ')}</td>
                   <td>{r.status === 'done' ? <Badge tone="success">Sẵn sàng</Badge> : r.status === 'queued' ? <Badge tone="warning">Đang tạo</Badge> : <Badge tone="danger">Lỗi</Badge>}</td>
                   <td className="text-small">{fmtDateTime(r.created_at)}</td>
-                  <td className="actions"><Button variant="secondary" compact icon="download" disabled={r.status !== 'done'} loading={download.isPending && download.variables === r.id} onClick={() => download.mutate(r.id)}>Tải về</Button></td>
+                  <td className="actions"><Button variant="secondary" compact icon="download" disabled={r.status !== 'done'} loading={download.isPending && download.variables === r.id} onClick={() => download.mutate(r.id)}>Tải về</Button>
+                    {r.status !== 'queued' && <>{' '}<Button variant="ghost" compact iconOnly icon="trash" onClick={() => setDel(r)}>{`Xóa báo cáo ${r.name}`}</Button></>}</td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -85,6 +93,9 @@ function Reports({ regionId, versionId }: { regionId: number; versionId: number 
           </>
         )}
       </QueryState>
+      <ConfirmDialog open={del != null} title={`Xóa báo cáo "${del?.name}"?`} confirmLabel="Xóa báo cáo" danger loading={remove.isPending}
+        message="Xóa tệp báo cáo đã tạo. Kết quả các lần chạy không bị ảnh hưởng, có thể tạo lại báo cáo bất cứ lúc nào."
+        onConfirm={() => remove.mutate(del!.id)} onClose={() => setDel(null)} />
     </div>
   );
 }

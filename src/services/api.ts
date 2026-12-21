@@ -75,6 +75,7 @@ export const dataApi = {
     api.get<{ distances: number[]; suggested_eps: number; suggested_min_pts: number; points?: number }>(`/dataset-versions/${versionId}/k-distance${qs({ month, k, ...m })}`),
   networks: (regionId: number) => api.get<GridNetwork[]>(`/regions/${regionId}/networks`),
   buildNetwork: (regionId: number, b: { connectivity: 4 | 8; h: number }) => api.post<GridNetwork>(`/regions/${regionId}/networks`, b),
+  deleteNetwork: (id: number) => api.del<{ ok: true }>(`/networks/${id}`),
   edges: (networkId: number, w?: { month: string; alpha: number; beta: number; gamma: number }) => api.get<NetworkEdges>(`/networks/${networkId}/edges${qs({ ...w })}`),
 };
 
@@ -96,6 +97,8 @@ export const batchApi = {
   /** w_x: trọng số tọa độ cho DBSCAN có không gian; w_x_network: trọng số khoảng cách cho DBSCAN cải tiến (mặc định 0). */
   create: (b: { dataset_version_id: number; methods: Method[]; month_from: string; month_to: string; eps: number; min_pts: number; w_t: number; w_s: number; w_x: number; w_x_network?: number; network_id?: number | null; delta?: number | null; eps_by_method?: Partial<Record<Method, number>> | null }) => api.post<RunBatch>('/batches', b),
   cancel: (id: number) => api.post<RunBatch>(`/batches/${id}/cancel`),
+  /** Lần chạy được lô khác dùng lại thì giữ (kept_runs), còn lại xóa theo lô. */
+  remove: (id: number) => api.del<{ deleted_runs: number; kept_runs: number }>(`/batches/${id}`),
 };
 
 export const templateApi = {
@@ -112,6 +115,7 @@ export const evalApi = {
   stability: (datasetVersion: number, method: Method, from: string, to: string, batchId?: number | null) => api.get<{ month: string; ari: number | null; run_id: number }[]>(`/stability${qs({ dataset_version: datasetVersion, method, from, to, batch_id: batchId })}`),
   reports: (page = 1) => api.get<Page<Report>>(`/reports${qs({ page })}`),
   createReport: (b: { region_id: number; name: string; format: Report['format']; sections: string[]; from: string; to: string; batch_id: number | null }) => api.post<Report>('/reports', b),
+  deleteReport: (id: number) => api.del<{ ok: true }>(`/reports/${id}`),
   downloadReport: (id: number) => api.get<{ filename: string; mime: string; encoding?: 'base64'; content: string }>(`/reports/${id}/download`),
 };
 
@@ -126,6 +130,7 @@ export const adminApi = {
   auditLogs: (f: { action: string; user_id: string; from: string; to: string }, page: number) => api.get<Page<AuditLog>>(`/audit-logs${qs({ ...f, page })}`),
   feedbacks: (f: { type: string; status: string; from: string; to: string }, page: number) => api.get<Page<Feedback>>(`/feedbacks${qs({ ...f, page })}`),
   updateFeedback: (id: number, b: Partial<Pick<Feedback, 'type' | 'status' | 'note' | 'in_roadmap'>>) => api.patch<Feedback>(`/feedbacks/${id}`, b),
+  deleteFeedback: (id: number) => api.del<{ ok: true }>(`/feedbacks/${id}`),
   /** N6 trạng thái hàng đợi, job lỗi. */
   queues: () => api.get<QueueSnapshot>('/queues'),
   /** Ảnh thứ n (1-3), cùng origin nên gửi kèm cookie phiên quản trị. */
@@ -137,4 +142,6 @@ export const notificationApi = {
   unreadCount: () => api.get<{ count: number }>('/notifications/unread-count'),
   read: (id: number) => api.post<Notification>(`/notifications/${id}/read`),
   readAll: () => api.post<{ ok: true }>('/notifications/read-all'),
+  remove: (id: number) => api.del<{ ok: true }>(`/notifications/${id}`),
+  removeRead: () => api.del<{ deleted: number }>('/notifications'),
 };
