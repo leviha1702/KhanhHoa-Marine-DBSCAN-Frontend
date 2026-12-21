@@ -277,7 +277,11 @@ export interface QueueSnapshot {
   failed: {
     total: number;
     by_queue: Record<string, number>;
-    latest: { id: number; uuid: string; queue: string; job: string | null; error: string; failed_at: string }[];
+    latest: {
+      id: number; uuid: string; queue: string; job: string | null; error: string; failed_at: string;
+      /** Diễn giải tiếng Việt: việc gì, cho đối tượng nào, vì sao lỗi, nên làm gì (error là dòng lỗi gốc). */
+      job_label?: string; target?: string | null; reason?: string; hint?: string | null;
+    }[];
   };
   checked_at: string;
 }

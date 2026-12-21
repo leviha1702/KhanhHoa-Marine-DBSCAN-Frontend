@@ -65,11 +65,26 @@ export default function QueuesPage() {
             <h2 style={{ fontSize: 18 }}>Job lỗi <span className="text-muted">({fmtInt(d.failed.total)})</span></h2>
             {d.failed.total === 0 ? <Empty title="Không có job lỗi" text="Job chạy lỗi (hết thời gian, Python lỗi, mất kết nối) sẽ hiện ở đây cùng thông báo lỗi." /> : (
               <>
-                <p className="text-small text-muted">Theo hàng: {Object.entries(d.failed.by_queue).map(([k, n]) => `${QUEUE_LABEL[k] ?? k}: ${fmtInt(n)}`).join(' · ')}. Hiện 20 job lỗi gần nhất.</p>
+                <p className="text-small text-muted">Theo hàng: {Object.entries(d.failed.by_queue).map(([k, n]) => `${QUEUE_LABEL[k] ?? k}: ${fmtInt(n)}`).join(' · ')}. Hiện 20 job lỗi gần nhất. Job lỗi không tự chạy lại: làm lại việc đó ở trang tương ứng (Vùng, Mạng lưới, Chạy thuật toán, Lô).</p>
                 <div className="table-wrap"><table className="table">
-                  <thead><tr><th>Thời điểm</th><th>Hàng</th><th>Job</th><th>Lỗi</th></tr></thead>
+                  <thead><tr><th>Thời điểm</th><th>Việc bị lỗi</th><th>Nguyên nhân và cách xử lý</th></tr></thead>
                   <tbody>{d.failed.latest.map((f) => (
-                    <tr key={f.id}><td className="text-small num">{fmtDateTime(f.failed_at)}</td><td className="mono text-small">{f.queue}</td><td className="mono text-small">{f.job?.split('\\').pop() ?? '-'}</td><td className="text-small" style={{ wordBreak: 'break-word' }}>{f.error}</td></tr>
+                    <tr key={f.id}>
+                      <td className="text-small num" style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(f.failed_at)}</td>
+                      <td>
+                        <div>{f.job_label ?? f.job?.split('\\').pop() ?? '-'}</div>
+                        {f.target && <div className="text-small text-muted">{f.target}</div>}
+                        <div className="text-small text-muted">Hàng: {QUEUE_LABEL[f.queue] ?? f.queue}</div>
+                      </td>
+                      <td className="text-small" style={{ wordBreak: 'break-word' }}>
+                        <div><b>{f.reason ?? 'Lỗi khi chạy job.'}</b></div>
+                        {f.hint && <div className="text-muted">{f.hint}</div>}
+                        <details style={{ marginTop: 4 }}>
+                          <summary className="text-muted" style={{ cursor: 'pointer' }}>Chi tiết kỹ thuật</summary>
+                          <div className="mono" style={{ fontSize: 12, marginTop: 4 }}>{f.error}</div>
+                        </details>
+                      </td>
+                    </tr>
                   ))}</tbody>
                 </table></div>
               </>
