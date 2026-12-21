@@ -52,6 +52,9 @@ export const publicApi = {
 
 export const dataApi = {
   regions: () => api.get<Region[]>('/regions'),
+  deletedRegions: () => api.get<Region[]>('/regions?status=deleted'),
+  deleteRegion: (id: number, name: string) => api.del<null>(`/regions/${id}`, { name }),
+  restoreRegion: (id: number) => api.post<Region>(`/regions/${id}/restore`),
   createRegion: (b: Partial<Region>) => api.post<Region>('/regions', b),
   updateRegion: (id: number, b: Partial<Region>) => api.patch<Region>(`/regions/${id}`, b),
   versions: (regionId: number) => api.get<DatasetVersion[]>(`/regions/${regionId}/dataset-versions`),

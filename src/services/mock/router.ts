@@ -133,7 +133,7 @@ on('POST', '/auth/change-password', RA, ({ db, me, body }) => {
 });
 
 // ---------- Công khai ----------
-on('GET', '/public/regions', null, ({ db }) => (scenario() === 'empty' ? [] : db.regions.filter((r) => r.has_data)));
+on('GET', '/public/regions', null, ({ db }) => (scenario() === 'empty' ? [] : db.regions.filter((r) => r.has_data && !r.deleted_at)));
 on('GET', '/public/regions/:id/grid', null, async ({ db, p }) => {
   find(db.regions, p[0], 'vùng');
   if (p[0] !== '1') throw apiError(404, 'Vùng chưa có dữ liệu ô lưới.');
@@ -192,7 +192,7 @@ on('POST', '/feedbacks', null, ({ db, body: raw, me }) => {
 });
 
 // ---------- Vùng, dữ liệu ----------
-on('GET', '/regions', RA, ({ db }) => (scenario() === 'empty' ? [] : db.regions));
+on('GET', '/regions', RA, ({ db, q }) => (scenario() === 'empty' ? [] : db.regions.filter((r) => Boolean(r.deleted_at) === (q.get('status') === 'deleted'))));
 on('POST', '/regions', A, ({ db, body, me }) => {
   const errs: Record<string, string[]> = {};
   if (!String(body.name ?? '').trim()) errs.name = ['Bắt buộc.'];
@@ -207,6 +207,20 @@ on('PATCH', '/regions/:id', A, ({ db, p, body, me }) => {
   const r = find(db.regions, p[0], 'vùng');
   if (r.has_data && ['lat_min', 'lat_max', 'lon_min', 'lon_max'].some((k) => body[k] !== undefined && Number(body[k]) !== (r as any)[k])) throw apiError(422, 'Vùng đã có dữ liệu: chỉ sửa được tên.');
   Object.assign(r, { name: body.name ?? r.name }); audit(db, me!.id, 'region.update', 'region', r.id); save();
+  return r;
+});
+// N11 xóa mềm vùng: gõ đúng tên để xác nhận; dữ liệu giữ nguyên, khôi phục được
+on('DELETE', '/regions/:id', A, ({ db, p, body, me }) => {
+  const r = find(db.regions, p[0], 'vùng');
+  if (r.deleted_at) throw apiError(404, 'Không tìm thấy vùng.');
+  if (String(body?.name ?? '').trim() !== r.name) throw apiError(422, 'Tên xác nhận không khớp tên vùng.', { name: ['Gõ đúng tên vùng để xác nhận xóa.'] });
+  r.deleted_at = now(); audit(db, me!.id, 'region.delete', 'region', r.id); save();
+  return null;
+});
+on('POST', '/regions/:id/restore', A, ({ db, p, me }) => {
+  const r = find(db.regions, p[0], 'vùng');
+  if (!r.deleted_at) throw apiError(422, 'Vùng chưa bị xóa.');
+  r.deleted_at = null; audit(db, me!.id, 'region.restore', 'region', r.id); save();
   return r;
 });
 on('GET', '/regions/:id/dataset-versions', RA, ({ db, p }) => db.datasetVersions.filter((d) => d.region_id === Number(p[0])));

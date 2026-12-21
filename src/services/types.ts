@@ -29,6 +29,8 @@ export interface Region {
   has_data: boolean;
   has_published: boolean;
   versions_count?: number;
+  /** N11: vùng đã xóa mềm (chỉ có ở GET /regions?status=deleted). */
+  deleted_at?: string | null;
 }
 
 export interface DatasetVersion {

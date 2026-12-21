@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { TextField } from '../../components/Field';
+import { SelectField, TextField } from '../../components/Field';
 import { Icon } from '../../components/Icon';
 import { ConfirmDialog, Modal } from '../../components/Modal';
 import { PageHeader, Stat } from '../../components/Page';
@@ -53,6 +53,68 @@ function RegionForm({ region, onClose }: { region: Region | null; onClose: () =>
         <p className="text-small text-muted">Kiểm tra khung vùng trên bản đồ trước khi lưu. Mô tả vùng chưa lưu được ở v1 (giữ đúng ERD).</p>
       </form>
     </Modal>
+  );
+}
+
+const CAN_DELETE_REGION = isAvailable('DELETE', '/regions/0');
+
+/** N11 xóa mềm vùng: gõ lại đúng tên vùng để xác nhận (vùng có thể chứa nhiều năm dữ liệu và bản công bố). */
+function RegionDeleteDialog({ region, onClose }: { region: Region; onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [name, setName] = useState('');
+  const m = useMutation({
+    mutationFn: () => dataApi.deleteRegion(region.id, name.trim()),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['regions'] }); qc.invalidateQueries({ queryKey: ['public', 'regions'] });
+      toast({ tone: 'success', title: `Đã xóa vùng ${region.name}`, text: 'Xem hoặc khôi phục ở bộ lọc Đã xóa.' }); onClose();
+    },
+  });
+  const err = m.error as ApiError | null;
+  const ok = name.trim() === region.name;
+  return (
+    <Modal open title={`Xóa vùng ${region.name}?`} onClose={onClose}
+      actions={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button variant="danger" type="submit" form="region-delete" disabled={!ok} loading={m.isPending}>Xóa vùng</Button></>}>
+      <form id="region-delete" className="stack" onSubmit={(e) => { e.preventDefault(); if (ok) m.mutate(); }} noValidate>
+        <p className="text-muted text-long">
+          Vùng bị ẩn khỏi danh sách vùng, bản đồ công khai, trang so sánh và danh sách lần chạy, lô
+          {region.has_published ? '; người xem không còn thấy bản công bố của vùng' : ''}. Dữ liệu, mạng lưới và lần chạy vẫn giữ nguyên,
+          khôi phục được ở bộ lọc <b>Đã xóa</b>. Vùng đang tải, nhập, dựng mạng hoặc chạy phân cụm thì chưa xóa được.
+        </p>
+        {err && !err.errors && <Alert tone="danger">{err.message}</Alert>}
+        <TextField label={`Gõ "${region.name}" để xác nhận`} value={name} onChange={(e) => setName(e.target.value)} error={err?.errors?.name} autoComplete="off" data-autofocus />
+      </form>
+    </Modal>
+  );
+}
+
+function DeletedRegions() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const deleted = useQuery({ queryKey: ['regions', 'deleted'], queryFn: dataApi.deletedRegions });
+  const restore = useMutation({
+    mutationFn: (r: Region) => dataApi.restoreRegion(r.id),
+    onSuccess: (r) => { qc.invalidateQueries({ queryKey: ['regions'] }); qc.invalidateQueries({ queryKey: ['public', 'regions'] }); toast({ tone: 'success', title: `Đã khôi phục vùng ${r.name}` }); },
+    onError: (e) => toast({ tone: 'error', title: 'Không khôi phục được vùng', text: (e as Error).message }),
+  });
+  return (
+    <QueryState query={deleted} loading={<SkeletonRows cols={5} />} isEmpty={(d) => !d.length} empty={<Empty title="Chưa xóa vùng nào" />}>
+      {(d) => (
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Vùng</th><th>Khung tọa độ</th><th>Dữ liệu</th><th>Công bố</th><th>Xóa lúc</th><th className="actions"><span className="sr-only">Thao tác</span></th></tr></thead>
+          <tbody>{d.map((r) => (
+            <tr key={r.id}>
+              <td>{r.name}</td>
+              <td className="num text-small">{fmt(r.lat_min, 2)}-{fmt(r.lat_max, 2)}°N · {fmt(r.lon_min, 2)}-{fmt(r.lon_max, 2)}°E</td>
+              <td>{r.has_data ? <Badge tone="success">Có dữ liệu</Badge> : <Badge>Chưa có</Badge>}</td>
+              <td>{r.has_published ? <Badge tone="info">Đã công bố</Badge> : <Badge>Chưa</Badge>}</td>
+              <td className="text-small">{fmtDateTime(r.deleted_at ?? r.created_at)}</td>
+              <td className="actions"><Button variant="secondary" compact icon="refresh" loading={restore.isPending && restore.variables?.id === r.id} onClick={() => restore.mutate(r)}>Khôi phục</Button></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </QueryState>
   );
 }
 
@@ -250,12 +312,21 @@ export default function RegionsPage() {
   const regions = useQuery({ queryKey: ['regions'], queryFn: dataApi.regions });
   const [sel, setSel] = useState<number | null>(null);
   const [form, setForm] = useState<{ region: Region | null } | null>(null);
+  const [view, setView] = useState<'active' | 'deleted'>('active');
+  const [del, setDel] = useState<Region | null>(null);
   const region = regions.data?.find((r) => r.id === sel) ?? regions.data?.[0];
   return (
     <div className="page">
       <PageHeader overline="Quản trị" title="Vùng nghiên cứu và dữ liệu" code="F2.1-F2.6" description="Mỗi vùng có dữ liệu, mạng lưới, lần chạy và bản công bố riêng; thêm vùng không cần sửa mã."
         actions={<Button icon="plus" onClick={() => setForm({ region: null })}>Khai báo vùng</Button>} />
-      <QueryState query={regions} loading={<SkeletonRows cols={5} />} isEmpty={(d) => !d.length} empty={<Empty title="Chưa có vùng nghiên cứu" action={<Button onClick={() => setForm({ region: null })}>Khai báo vùng đầu tiên</Button>} />}>
+      {CAN_DELETE_REGION && (
+        <div className="section-band row" style={{ marginBottom: 16 }}>
+          <SelectField label="Hiển thị" value={view} onChange={(e) => setView(e.target.value as 'active' | 'deleted')}>
+            <option value="active">Vùng đang dùng</option><option value="deleted">Đã xóa</option>
+          </SelectField>
+        </div>
+      )}
+      {view === 'deleted' ? <DeletedRegions /> : <QueryState query={regions} loading={<SkeletonRows cols={5} />} isEmpty={(d) => !d.length} empty={<Empty title="Chưa có vùng nghiên cứu" action={<Button onClick={() => setForm({ region: null })}>Khai báo vùng đầu tiên</Button>} />}>
         {(d) => (
           <div className="stack">
             <div className="table-wrap"><table className="table">
@@ -267,15 +338,19 @@ export default function RegionsPage() {
                   <td>{r.has_data ? <Badge tone="success">Có dữ liệu</Badge> : <Badge>Chưa có</Badge>}</td>
                   <td>{r.has_published ? <Badge tone="info">Đã công bố</Badge> : <Badge>Chưa</Badge>}</td>
                   <td className="text-small">{fmtDateTime(r.created_at)}</td>
-                  <td className="actions"><Button variant="ghost" compact iconOnly icon="edit" onClick={() => setForm({ region: r })}>{`Sửa vùng ${r.name}`}</Button></td>
+                  <td className="actions">
+                    <Button variant="ghost" compact iconOnly icon="edit" onClick={() => setForm({ region: r })}>{`Sửa vùng ${r.name}`}</Button>
+                    {CAN_DELETE_REGION && <Button variant="ghost" compact iconOnly icon="trash" onClick={() => setDel(r)}>{`Xóa vùng ${r.name}`}</Button>}
+                  </td>
                 </tr>
               ))}</tbody>
             </table></div>
             {region && <><h3 style={{ marginTop: 8 }}>Dữ liệu vùng {region.name}</h3><Versions key={region.id} region={region} /></>}
           </div>
         )}
-      </QueryState>
+      </QueryState>}
       {form && <RegionForm region={form.region} onClose={() => setForm(null)} />}
+      {del && <RegionDeleteDialog region={del} onClose={() => setDel(null)} />}
     </div>
   );
 }

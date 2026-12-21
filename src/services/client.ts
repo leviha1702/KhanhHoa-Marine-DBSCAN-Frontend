@@ -20,7 +20,7 @@ const STAGE_APIS: [Method, RegExp][] = [
   ['POST', /^\/auth\/(login|logout|change-password)$/],
   ['GET', /^\/auth\/(me|session)$/],
   ['GET', /^\/users$/], ['POST', /^\/users$/], ['GET', /^\/users\/\d+$/], ['PATCH', /^\/users\/\d+$/], ['DELETE', /^\/users\/\d+$/], ['POST', /^\/users\/\d+\/restore$/],
-  ['GET', /^\/regions$/], ['POST', /^\/regions$/], ['GET', /^\/regions\/\d+$/], ['PATCH', /^\/regions\/\d+$/],
+  ['GET', /^\/regions$/], ['POST', /^\/regions$/], ['GET', /^\/regions\/\d+$/], ['PATCH', /^\/regions\/\d+$/], ['DELETE', /^\/regions\/\d+$/], ['POST', /^\/regions\/\d+\/restore$/],
   ['GET', /^\/regions\/\d+\/dataset-versions$/], ['POST', /^\/regions\/\d+\/dataset-versions(\/preview)?$/],
   ['GET', /^\/regions\/\d+\/downloads(\/[0-9a-f-]{36})?$/], ['POST', /^\/regions\/\d+\/downloads$/],
   ['GET', /^\/dataset-versions\/\d+(\/stats|\/observations)?$/], ['PATCH', /^\/dataset-versions\/\d+$/], ['DELETE', /^\/dataset-versions\/\d+$/],
@@ -87,5 +87,5 @@ export const api = {
   get: <T>(p: string) => request<T>('GET', p),
   post: <T>(p: string, b?: unknown) => request<T>('POST', p, b),
   patch: <T>(p: string, b?: unknown) => request<T>('PATCH', p, b),
-  del: <T>(p: string) => request<T>('DELETE', p),
+  del: <T>(p: string, b?: unknown) => request<T>('DELETE', p, b),
 };
