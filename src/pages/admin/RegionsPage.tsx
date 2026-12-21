@@ -8,6 +8,7 @@ import { ConfirmDialog, Modal } from '../../components/Modal';
 import { PageHeader, Stat } from '../../components/Page';
 import { Alert, Empty, Loading, QueryState, SkeletonRows } from '../../components/States';
 import { useToast } from '../../components/Toast';
+import { MIN_SEA_SHARE } from '../../features/map/land';
 import { dataApi } from '../../services/api';
 import { isAvailable } from '../../services/client';
 import type { ApiError, CopernicusDownload, DatasetVersion, ImportPreview, Region } from '../../services/types';
@@ -20,6 +21,7 @@ function RegionForm({ region, onClose }: { region: Region | null; onClose: () =>
   const toast = useToast();
   const [v, setV] = useState({ name: region?.name ?? '', lat_min: region?.lat_min ?? 10.5, lat_max: region?.lat_max ?? 13.5, lon_min: region?.lon_min ?? 108.8333, lon_max: region?.lon_max ?? 111.5 });
   const locked = Boolean(region?.has_data);
+  const [sea, setSea] = useState<number | null>(null);
   const m = useMutation({
     mutationFn: () => { const b = { ...v, name: v.name.trim().replace(/\s+/g, ' ') }; return region ? dataApi.updateRegion(region.id, b) : dataApi.createRegion(b); },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['regions'] }); qc.invalidateQueries({ queryKey: ['public', 'regions'] }); toast({ tone: 'success', title: region ? 'Đã lưu vùng' : 'Đã tạo vùng' }); onClose(); },
@@ -33,6 +35,7 @@ function RegionForm({ region, onClose }: { region: Region | null; onClose: () =>
     if (!v.name.trim()) l.name = 'Vui lòng nhập tên.';
     if (!(v.lat_min < v.lat_max)) l.lat_max = 'Vĩ độ max phải lớn hơn vĩ độ min.';
     if (!(v.lon_min < v.lon_max)) l.lon_max = 'Kinh độ max phải lớn hơn kinh độ min.';
+    if (!locked && sea != null && sea < MIN_SEA_SHARE) l.bbox = `Khung chủ yếu là đất liền (biển chỉ ≈ ${Math.round(sea * 100)}%). Kéo khung ra phía biển hoặc sửa tọa độ.`;
     setLocal(l);
     if (!Object.keys(l).length) m.mutate();
   };
@@ -43,14 +46,20 @@ function RegionForm({ region, onClose }: { region: Region | null; onClose: () =>
         {locked && <Alert tone="info">Vùng đã có dữ liệu: chỉ sửa được tên, không sửa tọa độ.</Alert>}
         {m.isError && !Object.keys(e).length && <Alert tone="danger">{(m.error as Error).message}</Alert>}
         <TextField label="Tên vùng" required value={v.name} onChange={(ev) => { setV({ ...v, name: ev.target.value }); setLocal(({ name: _n, ...r }) => r); }} error={e.name} maxLength={100} autoComplete="off" placeholder="Ví dụ Khánh Hòa" data-autofocus />
-        <div className="grid-4">
-          <TextField label="Vĩ độ min (°N)" type="number" step="0.0001" value={v.lat_min} onChange={num('lat_min')} disabled={locked} />
-          <TextField label="Vĩ độ max (°N)" type="number" step="0.0001" value={v.lat_max} onChange={num('lat_max')} disabled={locked} error={e.lat_max} />
-          <TextField label="Kinh độ min (°E)" type="number" step="0.0001" value={v.lon_min} onChange={num('lon_min')} disabled={locked} />
-          <TextField label="Kinh độ max (°E)" type="number" step="0.0001" value={v.lon_max} onChange={num('lon_max')} disabled={locked} error={e.lon_max} />
-        </div>
-        <Suspense fallback={<Loading />}><BBoxPreview latMin={v.lat_min} latMax={v.lat_max} lonMin={v.lon_min} lonMax={v.lon_max} /></Suspense>
-        <p className="text-small text-muted">Kiểm tra khung vùng trên bản đồ trước khi lưu. Mô tả vùng chưa lưu được ở v1 (giữ đúng ERD).</p>
+        <Suspense fallback={<Loading />}><BBoxPreview latMin={v.lat_min} latMax={v.lat_max} lonMin={v.lon_min} lonMax={v.lon_max}
+          onSeaShare={setSea}
+          onPick={locked ? undefined : (bb) => { setV((x) => ({ ...x, lat_min: bb.latMin, lat_max: bb.latMax, lon_min: bb.lonMin, lon_max: bb.lonMax })); setLocal(({ lat_max: _a, lon_max: _b, bbox: _c, ...r }) => r); }} /></Suspense>
+        {e.bbox && <Alert tone="danger">{e.bbox[0]}</Alert>}
+        <fieldset className="fieldset">
+          <legend>Tọa độ khung vùng <span className="text-small text-muted">{locked ? '' : '(tự điền khi vẽ trên bản đồ; gõ để chỉnh chính xác)'}</span></legend>
+          <div className="grid-4">
+            <TextField label="Vĩ độ min (°N)" type="number" step="0.0001" value={v.lat_min} onChange={num('lat_min')} disabled={locked} />
+            <TextField label="Vĩ độ max (°N)" type="number" step="0.0001" value={v.lat_max} onChange={num('lat_max')} disabled={locked} error={e.lat_max} />
+            <TextField label="Kinh độ min (°E)" type="number" step="0.0001" value={v.lon_min} onChange={num('lon_min')} disabled={locked} />
+            <TextField label="Kinh độ max (°E)" type="number" step="0.0001" value={v.lon_max} onChange={num('lon_max')} disabled={locked} error={e.lon_max} />
+          </div>
+        </fieldset>
+        <p className="text-small text-muted">Ô đất liền trong khung tự bị loại khi nhập dữ liệu (không có nhiệt độ, độ mặn). Mô tả vùng chưa lưu được ở v1 (giữ đúng ERD).</p>
       </form>
     </Modal>
   );
