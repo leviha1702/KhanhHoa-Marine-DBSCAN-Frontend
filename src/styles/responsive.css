@@ -96,7 +96,9 @@
 @media (max-width: 359px) {
   .brand img { display: none; }
   .brand { font-size: 13px; }
-  /* Khách (chưa đăng nhập) ở 320 px: nút Đăng nhập lệch 1 px ra ngoài */
-  .topbar-inner { gap: var(--space-1); }
   .brand > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* Khách (chưa đăng nhập) ở 320 px: nút Đăng nhập lệch 1 px ra ngoài; BUG-R1-05: ở 360 px cũng lệch 2 px, nên áp tới 399 px */
+@media (max-width: 399px) {
+  .topbar-inner { gap: var(--space-1); }
 }

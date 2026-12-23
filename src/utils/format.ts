@@ -40,6 +40,13 @@ export const fmtMs = (v: number | null | undefined) => (v == null ? '-' : v >= 1
 export const fmtDateTime = (iso: string | null | undefined) =>
   iso ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso)) : '-';
 export const fmtMonth = (m: string) => { const [y, mo] = m.split('-'); return `${mo}/${y}`; };
+/** Các tháng 'YYYY-MM' từ from tới to (gồm cả hai đầu). */
+export function monthRange(from: string, to: string): string[] {
+  const idx = (m: string) => { const [y, mo] = m.split('-').map(Number); return y * 12 + mo - 1; };
+  const out: string[] = [];
+  for (let i = idx(from); i <= idx(to); i++) out.push(`${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`);
+  return out;
+}
 
 export const ACTION_LABEL: Record<string, string> = {
   'auth.login': 'Đăng nhập', 'auth.logout': 'Đăng xuất', 'auth.change_password': 'Đổi mật khẩu',

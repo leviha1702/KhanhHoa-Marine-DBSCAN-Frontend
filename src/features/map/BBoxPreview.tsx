@@ -195,7 +195,7 @@ export default function BBoxPreview({ latMin, latMax, lonMin, lonMax, onPick, on
   }, [drawing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const view = (
-    <div ref={el} role="img" aria-label="Xem trước khung vùng trên bản đồ"
+    <div ref={el} role="region" aria-label="Xem trước khung vùng trên bản đồ"
       style={{ height: editable ? 360 : 220, borderRadius: 6, outline: drawing ? '3px solid #B45309' : undefined, outlineOffset: drawing ? -3 : undefined }} />
   );
   if (!editable) return view;

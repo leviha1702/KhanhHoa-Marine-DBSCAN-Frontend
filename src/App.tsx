@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router';
 import { ToastProvider } from './components/Toast';
 import { AuthProvider } from './features/auth/AuthContext';
+import { useScrollableRegions } from './hooks/useScrollableRegions';
 import { router } from './routes';
 import type { ApiError } from './services/types';
 
@@ -12,6 +13,7 @@ const queryClient = new QueryClient({
 });
 
 export default function App() {
+  useScrollableRegions();
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>

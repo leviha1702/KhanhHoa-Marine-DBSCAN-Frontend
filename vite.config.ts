@@ -12,20 +12,20 @@ export default defineConfig(({ mode }) => {
     '/api': { target, changeOrigin: false, xfwd: true },
     '/sanctum': { target, changeOrigin: false, xfwd: true },
   };
+  // BUG-R2-06: ô nền bản đồ là phần tử LCP ở trang bản đồ; mở sẵn kết nối tới máy chủ tile (cùng mặc định với src/features/map/tiles.ts).
+  const tileUrl =
+    env.VITE_TILE_URL || 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  const tileOrigin = /^https?:\/\//.test(tileUrl) ? new URL(tileUrl.replace(/[{}]/g, '')).origin : null;
+  const preconnectTiles = {
+    name: 'khdb-preconnect-tiles',
+    transformIndexHtml: () => (tileOrigin ? [{ tag: 'link', attrs: { rel: 'preconnect', href: tileOrigin }, injectTo: 'head' as const }] : []),
+  };
   return {
-    plugins: [react()],
+    plugins: [react(), preconnectTiles],
     server: { port: 8888, strictPort: true, host, proxy },
     preview: { port: 8888, strictPort: true, host, proxy },
-    build: {
-      rollupOptions: {
-        output: {
-          manualChunks(id: string) {
-            if (id.includes('node_modules/leaflet') || id.includes('react-leaflet')) return 'map';
-            if (id.includes('node_modules/chart.js') || id.includes('react-chartjs-2')) return 'charts';
-            return undefined;
-          },
-        },
-      },
-    },
+    // BUG-R1-08: không gom leaflet/chart.js bằng manualChunks: cách đó kéo cả mã dùng chung vào hai chunk này nên trang nào cũng
+    // tải trước ~350 KB và CSS bản đồ chặn hiển thị. Để Vite tự tách theo trang lazy: chỉ trang có bản đồ/biểu đồ mới tải chúng.
+    build: {},
   };
 });

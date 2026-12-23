@@ -21,7 +21,8 @@ export function UserMenu() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open]);
   if (!me) return null;
-  const doLogout = async () => { await logout(); toast({ tone: 'info', title: 'Đã đăng xuất' }); nav('/'); };
+  // KT-E2E-01: về trang chủ trước khi xóa phiên, nếu không RequireAuth của /app chuyển sang /dang-nhap?next=<trang cũ>.
+  const doLogout = async () => { setOpen(false); nav('/', { replace: true }); await logout(); toast({ tone: 'info', title: 'Đã đăng xuất' }); };
   const resetMock = async () => {
     const { resetMockDb } = await import('../services/mock/db');
     resetMockDb();
@@ -37,7 +38,8 @@ export function UserMenu() {
           <div style={{ padding: '6px 10px', fontSize: 14 }}><b>{me.name}</b><br /><span className="text-small text-muted">{me.email} · {ROLE_LABEL[me.role]}</span></div>
           <div className="menu-sep" />
           <Link role="menuitem" className="menu-item" to="/doi-mat-khau" onClick={() => setOpen(false)}><Icon name="shield" />Đổi mật khẩu</Link>
-          <Link role="menuitem" className="menu-item" to="/app/thong-bao" onClick={() => setOpen(false)}><Icon name="bell" />Thông báo</Link>
+          {/* KT-TH-08: thông báo (F1.10) chỉ có trong khu nghiên cứu/quản trị; viewer không vào được /app. */}
+          {me.role !== 'viewer' && <Link role="menuitem" className="menu-item" to="/app/thong-bao" onClick={() => setOpen(false)}><Icon name="bell" />Thông báo</Link>}
           {USE_MOCK && <button role="menuitem" type="button" className="menu-item" onClick={resetMock}><Icon name="refresh" />Đặt lại dữ liệu mẫu</button>}
           <div className="menu-sep" />
           <button role="menuitem" type="button" className="menu-item" onClick={doLogout}><Icon name="logout" />Đăng xuất</button>

@@ -11,6 +11,7 @@
   --color-accent: #FFC800;
   --color-accent-cyan: #AFFAFF;
   --color-map-active: #0278FF;
+  --color-map-active-text: #0060D6; /* chữ trên nền sáng, tương phản 5,5:1 với #FAFAFA (BUG-R1-06) */
   --color-success: #2F7D32;
   --color-success-subtle: #E8F5E9;
   --color-warning: #F89406;

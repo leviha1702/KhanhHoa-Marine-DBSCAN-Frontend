@@ -39,7 +39,8 @@ export function PublicLayout() {
             <Button variant="ghost" icon="message" aria-label="Phản hồi" onClick={() => setFb(true)}><span className="hide-md">Phản hồi</span></Button>
             {me ? (
               <>
-                {me.role !== 'viewer' && <><ButtonLink variant="secondary" compact className="hide-sm" to={homeFor(me.role)}>Khu làm việc</ButtonLink>
+                {/* BUG-R2-13: đang bị bắt đổi mật khẩu thì API khu làm việc bị chặn (403), không hiện lối vào và chuông thông báo */}
+                {me.role !== 'viewer' && !me.must_change_password && <><ButtonLink variant="secondary" compact className="hide-sm" to={homeFor(me.role)}>Khu làm việc</ButtonLink>
                 <NotificationBell /></>}
                 <UserMenu />
               </>

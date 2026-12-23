@@ -26,6 +26,7 @@ const STAGE_APIS: [Method, RegExp][] = [
   ['GET', /^\/dataset-versions\/\d+(\/stats|\/observations)?$/], ['PATCH', /^\/dataset-versions\/\d+$/], ['DELETE', /^\/dataset-versions\/\d+$/],
   ['GET', /^\/regions\/\d+\/networks$/], ['POST', /^\/regions\/\d+\/networks$/], ['GET', /^\/networks\/\d+(\/edges)?$/], ['DELETE', /^\/networks\/\d+$/],
   ['GET', /^\/public\/regions$/], ['GET', /^\/public\/regions\/\d+\/(grid|months|values)$/],
+  ['GET', /^\/regions\/\d+\/(grid|months|values|cells\/\d+)$/], // BUG-R2-26: dữ liệu gốc trong khu làm việc
   ['GET', /^\/runs$/], ['POST', /^\/runs$/], ['GET', /^\/runs\/\d+(\/labels)?$/], ['DELETE', /^\/runs\/\d+$/],
   ['GET', /^\/batches(\/\d+)?$/], ['POST', /^\/batches$/], ['POST', /^\/batches\/\d+\/cancel$/], ['DELETE', /^\/batches\/\d+$/],
   ['GET', /^\/notifications(\/unread-count)?$/], ['POST', /^\/notifications\/(read-all|\d+\/read)$/], ['DELETE', /^\/notifications(\/\d+)?$/],

@@ -9,7 +9,7 @@ export function Loading({ label = 'Đang tải dữ liệu...' }: { label?: stri
 
 export function SkeletonRows({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
   return (
-    <div className="table-wrap" aria-busy="true" aria-label="Đang tải bảng">
+    <div className="table-wrap" role="status" aria-busy="true" aria-label="Đang tải bảng">
       <table className="table"><tbody>
         {Array.from({ length: rows }, (_, r) => (
           <tr key={r}>{Array.from({ length: cols }, (_, c) => <td key={c}><div className="skeleton" style={{ width: `${50 + ((r + c) % 4) * 12}%` }} /></td>)}</tr>

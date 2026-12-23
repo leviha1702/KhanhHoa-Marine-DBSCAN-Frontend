@@ -79,7 +79,7 @@ export function AppLayout() {
             <NavLink to="/" end>Bản đồ công khai</NavLink>
           </nav>
           <div className="topbar-actions">
-            <Button variant="ghost" icon="message" onClick={() => setFb(true)}><span className="hide-sm">Phản hồi</span></Button>
+            <Button variant="ghost" icon="message" aria-label="Phản hồi" onClick={() => setFb(true)}><span className="hide-sm">Phản hồi</span></Button>
             <NotificationBell />
             <UserMenu />
           </div>

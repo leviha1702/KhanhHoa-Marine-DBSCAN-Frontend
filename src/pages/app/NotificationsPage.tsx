@@ -39,9 +39,10 @@ export default function NotificationsPage() {
           <>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} className="table-wrap">
               {d.data.map((n) => (
-                <li key={n.id} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 12px', borderBottom: '1px solid var(--color-border-subtle)', background: n.read_at ? undefined : 'var(--color-primary-subtle)' }}>
+                // BUG-R3-A3-1: màn hẹp (360 px) thì xuống dòng, không tràn ngang (WCAG 1.4.10)
+                <li key={n.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 12px', alignItems: 'center', padding: '10px 12px', borderBottom: '1px solid var(--color-border-subtle)', background: n.read_at ? undefined : 'var(--color-primary-subtle)' }}>
                   <Badge tone={n.type === 'run_failed' ? 'danger' : n.type === 'batch_done' ? 'success' : 'info'}>{TYPE[n.type]}</Badge>
-                  <Link to={n.link} onClick={() => !n.read_at && read.mutate(n.id)} style={{ fontWeight: n.read_at ? 400 : 600, flex: 1 }}>{n.title}</Link>
+                  <Link to={n.link} onClick={() => !n.read_at && read.mutate(n.id)} style={{ fontWeight: n.read_at ? 400 : 600, flex: '1 1 14rem', minWidth: 0, overflowWrap: 'anywhere' }}>{n.title}</Link>
                   <span className="text-small text-muted">{fmtDateTime(n.created_at)}</span>
                   {!n.read_at && <Button variant="ghost" compact onClick={() => read.mutate(n.id)}>Đã đọc</Button>}
                   <Button variant="ghost" compact iconOnly icon="trash" loading={remove.isPending && remove.variables === n.id} onClick={() => remove.mutate(n.id)}>{`Xóa thông báo: ${n.title}`}</Button>

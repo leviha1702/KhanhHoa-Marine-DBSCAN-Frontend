@@ -28,7 +28,8 @@
 .layer-list { display: grid; gap: 2px; }
 .layer-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; background: none; border: none; padding: 5px 0; font-size: 14px; color: var(--color-text-muted); cursor: pointer; text-align: left; }
 .layer-item:hover { color: var(--color-text-secondary); }
-.layer-item[aria-pressed="true"] { color: var(--color-map-active); font-weight: 600; }
+/* BUG-R1-06: chữ mục đang chọn cần tương phản ≥ 4,5:1 trên nền bảng sáng; --color-map-active (#0278FF) chỉ đạt 3,9:1 */
+.layer-item[aria-pressed="true"] { color: var(--color-map-active-text); font-weight: 600; }
 .layer-item .dot { width: 14px; height: 14px; border-radius: var(--radius-full); border: 2px solid currentColor; flex: none; }
 .layer-item[aria-pressed="true"] .dot { background: currentColor; box-shadow: inset 0 0 0 2px var(--color-surface); }
 .panel-sep { border: none; border-top: 1px solid var(--color-border-subtle); margin: var(--space-3) 0; }

@@ -8,8 +8,9 @@ import { ConfirmDialog, Modal } from '../../components/Modal';
 import { PageHeader, Stat } from '../../components/Page';
 import { Alert, Empty, Loading, QueryState, SkeletonRows } from '../../components/States';
 import { useToast } from '../../components/Toast';
-import { MIN_SEA_SHARE } from '../../features/map/land';
+import { loadLand, MIN_SEA_SHARE, seaShare } from '../../features/map/land';
 import { dataApi } from '../../services/api';
+import { useRegion } from '../../store/RegionContext';
 import { isAvailable } from '../../services/client';
 import type { ApiError, CopernicusDownload, DatasetVersion, ImportPreview, Region } from '../../services/types';
 import { fmt, fmtDateTime, fmtInt, fmtMonth, fmtMs } from '../../utils/format';
@@ -29,19 +30,26 @@ function RegionForm({ region, onClose }: { region: Region | null; onClose: () =>
   const [local, setLocal] = useState<Record<string, string>>({});
   const e = { ...((m.error as ApiError | null)?.errors ?? {}), ...Object.fromEntries(Object.entries(local).map(([k, x]) => [k, [x]])) };
   const num = (k: keyof typeof v) => (ev: { target: { value: string } }) => setV({ ...v, [k]: Number(ev.target.value) });
-  const submit = (ev: FormEvent) => {
+  const [checking, setChecking] = useState(false);
+  const submit = async (ev: FormEvent) => {
     ev.preventDefault();
     const l: Record<string, string> = {};
     if (!v.name.trim()) l.name = 'Vui lòng nhập tên.';
     if (!(v.lat_min < v.lat_max)) l.lat_max = 'Vĩ độ max phải lớn hơn vĩ độ min.';
     if (!(v.lon_min < v.lon_max)) l.lon_max = 'Kinh độ max phải lớn hơn kinh độ min.';
-    if (!locked && sea != null && sea < MIN_SEA_SHARE) l.bbox = `Khung chủ yếu là đất liền (biển chỉ ≈ ${Math.round(sea * 100)}%). Kéo khung ra phía biển hoặc sửa tọa độ.`;
+    if (!locked && !l.lat_max && !l.lon_max) {
+      // BUG-R3-A2-4: tính tỷ lệ biển lúc bấm lưu, chờ mặt nạ đất liền tải xong (không dựa vào số bản đồ đã kịp đo)
+      setChecking(true);
+      const box = { latMin: v.lat_min, latMax: v.lat_max, lonMin: v.lon_min, lonMax: v.lon_max };
+      const share = await loadLand().then((mask) => seaShare(mask, box)).catch(() => sea).finally(() => setChecking(false));
+      if (share != null && share < MIN_SEA_SHARE) l.bbox = `Khung chủ yếu là đất liền (biển chỉ ≈ ${Math.round(share * 100)}%). Kéo khung ra phía biển hoặc sửa tọa độ.`;
+    }
     setLocal(l);
     if (!Object.keys(l).length) m.mutate();
   };
   return (
     <Modal open title={region ? `Sửa vùng ${region.name}` : 'Khai báo vùng nghiên cứu'} onClose={onClose} wide
-      actions={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button type="submit" form="region-form" loading={m.isPending}>{region ? 'Lưu' : 'Xác nhận và lưu'}</Button></>}>
+      actions={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button type="submit" form="region-form" loading={m.isPending || checking}>{region ? 'Lưu' : 'Xác nhận và lưu'}</Button></>}>
       <form id="region-form" className="stack" onSubmit={submit} noValidate>
         {locked && <Alert tone="info">Vùng đã có dữ liệu: chỉ sửa được tên, không sửa tọa độ.</Alert>}
         {m.isError && !Object.keys(e).length && <Alert tone="danger">{(m.error as Error).message}</Alert>}
@@ -319,7 +327,8 @@ function Versions({ region }: { region: Region }) {
 /** S12 - F2.1 vùng nghiên cứu, F2.2 tải Copernicus, F2.3 nhập CSV, F2.4 tiền xử lý, F2.6 phiên bản dữ liệu. */
 export default function RegionsPage() {
   const regions = useQuery({ queryKey: ['regions'], queryFn: dataApi.regions });
-  const [sel, setSel] = useState<number | null>(null);
+  // KT-TH-06: vùng đang chọn là "Vùng làm việc" chung (lưu localStorage), giữ sau khi tải lại và đồng bộ với các trang khác.
+  const { regionId: sel, setRegionId: setSel } = useRegion();
   const [form, setForm] = useState<{ region: Region | null } | null>(null);
   const [view, setView] = useState<'active' | 'deleted'>('active');
   const [del, setDel] = useState<Region | null>(null);

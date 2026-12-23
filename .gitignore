@@ -8,3 +8,7 @@ coverage/
 .DS_Store
 .vite/
 *.tsbuildinfo
+# A4-R3-06: kết quả Playwright có cookie phiên, trace đăng nhập
+test-results/
+playwright-report/
+blob-report/

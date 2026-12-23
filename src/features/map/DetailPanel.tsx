@@ -3,12 +3,13 @@ import { Fragment, lazy, Suspense, useState, type KeyboardEvent } from 'react';
 import { Button } from '../../components/Button';
 import { Loading } from '../../components/States';
 import { Tabs } from '../../components/Tabs';
-import { publicApi, type CellDetail } from '../../services/api';
+import type { CellDetail } from '../../services/api';
 import { isAvailable } from '../../services/client';
 import type { ClusterResult, Grid, Method, MonthValues } from '../../services/types';
 import { fmt, fmtInt, METHOD_LABEL, MAIN_METHODS } from '../../utils/format';
 import { mean } from '../../utils/math';
 import { clusterColor } from './colors';
+import { useDataSource } from './useMapData';
 
 const TsChart = lazy(() => import('../charts/TsChart'));
 
@@ -24,7 +25,8 @@ export function DetailPanel({ grid, regionId, month, values, clusters, method, s
 }) {
   const [tab, setTab] = useState<Tab>(selected != null || !HAS_CLUSTERS ? 'cell' : 'cluster');
   const cellId = selected != null ? grid.cells[selected][0] : null;
-  const remote = useQuery({ queryKey: ['public', 'cell', regionId, cellId, month], queryFn: () => publicApi.cell(regionId, cellId!, month), enabled: CELL_API && cellId != null, placeholderData: (p) => p });
+  const src = useDataSource();
+  const remote = useQuery({ queryKey: ['public', 'cell', regionId, cellId, month, src.scope], queryFn: () => src.api.cell(regionId, cellId!, month), enabled: CELL_API && cellId != null, placeholderData: (p) => p });
   const local: CellDetail | undefined = !CELL_API && selected != null && values ? (() => {
     const [id, row, col, lat, lon] = grid.cells[selected];
     const u = values.u[selected], v = values.v[selected];

@@ -58,9 +58,11 @@ export default function UsersPage() {
   const users = useQuery({ queryKey: ['users', search, page, view], queryFn: () => adminApi.users(search, page, deletedView ? 'deleted' : undefined), placeholderData: (p) => p });
   const inv = () => qc.invalidateQueries({ queryKey: ['users'] });
   const clean = () => ({ name: v.name.trim().replace(/\s+/g, ' '), email: v.email.trim().toLowerCase(), role: v.role });
+  // KT-TH-05: sửa chỉ gửi trường đã đổi; khóa/mở khóa là thao tác riêng (nút Khóa), không ghi đè trạng thái do người khác vừa đổi.
+  const changed = (u: User) => { const c = clean(); return Object.fromEntries((['name', 'email', 'role'] as const).filter((k) => c[k] !== u[k]).map((k) => [k, c[k]])) as Partial<User>; };
   const save = useMutation({
     mutationFn: () => (form?.user
-      ? adminApi.updateUser(form.user.id, clean()).then(() => null)
+      ? adminApi.updateUser(form.user.id, changed(form.user)).then(() => null)
       : adminApi.createUser({ ...clean(), ...(v.password ? { password: v.password } : {}) }).then((r) => r.temporary_password)),
     onSuccess: (pw) => { inv(); toast({ tone: 'success', title: form?.user ? 'Đã lưu tài khoản' : 'Đã tạo tài khoản' }); if (pw) setTemp({ name: clean().name, email: clean().email, pw }); setForm(null); },
   });

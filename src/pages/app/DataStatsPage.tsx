@@ -6,7 +6,7 @@ import { Empty, ErrorState, QueryState, SkeletonRows } from '../../components/St
 import { useMonths } from '../../features/map/useMapData';
 import { RegionGate } from '../../features/region/RegionGate';
 import { dataApi } from '../../services/api';
-import { fmt, fmtInt, fmtMonth } from '../../utils/format';
+import { fmt, fmtInt, fmtMonth, monthRange } from '../../utils/format';
 
 /** S11 - F2.5 bảng dữ liệu lọc theo tháng; số ô hợp lệ, min, max, trung bình, độ lệch chuẩn. */
 export default function DataStatsPage() {
@@ -19,7 +19,9 @@ function DataStats({ regionId, versionId }: { regionId: number; versionId: numbe
   const [version, setVersion] = useState(versionId);
   const [picked, setPicked] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const list = months.data?.months ?? [];
+  // KT-TH-07: tháng theo phiên bản đang chọn (phiên bản lưu trữ có khoảng tháng riêng); /public/.../months chỉ có phiên bản đang dùng.
+  const selected = versions.data?.find((v) => v.id === version);
+  const list = selected && !selected.is_active ? monthRange(selected.period_from, selected.period_to) : months.data?.months ?? [];
   const month = picked && list.includes(picked) ? picked : list[list.length - 1] ?? '';
   const stats = useQuery({ queryKey: ['stats', version, month], queryFn: () => dataApi.stats(version, month), enabled: !!month });
   const rows = useQuery({ queryKey: ['observations', version, month, page], queryFn: () => dataApi.observations(version, month, page), enabled: !!month, placeholderData: (p) => p });

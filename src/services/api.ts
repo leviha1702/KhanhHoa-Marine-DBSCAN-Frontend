@@ -30,6 +30,14 @@ export const authApi = {
     api.post<{ ok: true; relogin?: boolean }>('/auth/change-password', { current_password, password, password_confirmation }),
 };
 
+/** BUG-R2-26 (N-05): dữ liệu gốc đọc trong khu làm việc (nhà nghiên cứu, quản trị), kể cả vùng chưa công bố. */
+export const workspaceDataApi = {
+  grid: (regionId: number) => api.get<Grid>(`/regions/${regionId}/grid`),
+  months: (regionId: number) => api.get<{ months: string[]; published: Partial<Record<Method, string[]>> }>(`/regions/${regionId}/months`),
+  values: (regionId: number, month: string) => api.get<MonthValues>(`/regions/${regionId}/values${qs({ month })}`),
+  cell: (regionId: number, cellId: number, month: string) => api.get<CellDetail>(`/regions/${regionId}/cells/${cellId}${qs({ month })}`),
+};
+
 export const publicApi = {
   regions: () => api.get<Region[]>('/public/regions'),
   grid: (regionId: number) => api.get<Grid>(`/public/regions/${regionId}/grid`),

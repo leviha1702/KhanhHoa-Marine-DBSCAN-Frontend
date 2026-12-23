@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { downloadDataUrl } from '../utils/download';
 import { Button } from './Button';
 
@@ -7,10 +7,18 @@ import { Button } from './Button';
  * trên màn hình, cắt theo phần đang nhìn thấy, vẽ lên nền đặc rồi tải về. Nền bản đồ OSM không có trong ảnh (lớp tile là ảnh riêng).
  */
 export function PngButton({ target, filename, background = '#ffffff', label = 'Tải PNG' }: { target: RefObject<HTMLElement | null>; filename: string; background?: string; label?: string }) {
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(''), 4000);
+    return () => clearTimeout(t);
+  }, [note]);
   const save = () => {
     const box = target.current;
     const canvases = Array.from(box?.querySelectorAll('canvas') ?? []).filter((c) => c.width && c.height);
-    if (!box || !canvases.length) return;
+    // BUG-R2-23: chưa có hình để xuất thì báo, không im lặng
+    if (!box || !canvases.length) { setNote('Hình chưa vẽ xong, thử lại sau giây lát.'); return; }
+    setNote('');
     const outer = box.getBoundingClientRect();
     const rects = canvases.map((c) => c.getBoundingClientRect());
     const left = Math.max(outer.left, Math.min(...rects.map((r) => r.left)));
@@ -30,5 +38,11 @@ export function PngButton({ target, filename, background = '#ffffff', label = 'T
     });
     downloadDataUrl(filename.endsWith('.png') ? filename : `${filename}.png`, out.toDataURL('image/png'));
   };
-  return <Button variant="ghost" compact icon="download" onClick={save}>{label}</Button>;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <Button variant="ghost" compact icon="download" onClick={save}>{label}</Button>
+      <span role="status" className="text-small"
+        style={note ? { background: 'var(--color-surface)', color: 'var(--color-text)', padding: '2px 6px', borderRadius: 4 } : undefined}>{note}</span>
+    </span>
+  );
 }

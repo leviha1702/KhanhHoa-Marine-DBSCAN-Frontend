@@ -28,7 +28,8 @@ export default function AuditLogPage() {
       <PageHeader overline="Quản trị" title="Nhật ký hệ thống" code="F1.6" description="Ghi lại đăng nhập, nhập và xóa dữ liệu, chạy thuật toán, công bố kết quả, xuất báo cáo, thay đổi tài khoản." />
       <div className="section-band row" style={{ marginBottom: 16, flexWrap: 'wrap', alignItems: 'flex-end' }} role="search">
         <SelectField label="Loại thao tác" value={f.action} onChange={set('action')}>{GROUPS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}</SelectField>
-        <SelectField label="Người thực hiện" value={f.user_id} onChange={set('user_id')}>
+        {/* BUG-R2-25: độ rộng cố định, danh sách người dùng tải sau bảng không làm hàng lọc xuống dòng (CLS 0,19) */}
+        <SelectField label="Người thực hiện" value={f.user_id} onChange={set('user_id')} style={{ width: 280, maxWidth: '100%' }}>
           <option value="">Tất cả</option>
           {users.data?.data.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
         </SelectField>
