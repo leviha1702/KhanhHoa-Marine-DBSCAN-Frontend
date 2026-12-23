@@ -29,7 +29,7 @@ function Pane({ grid, regionId, months, side, onChange, onReady, label }: { grid
         </select>
       </div>
       <div className="map-box" style={{ flex: 1 }}>
-        <GridMap grid={grid} colors={colors} onReady={onReady} label={`${label}: ${METHOD_LABEL[side.method]} ${fmtMonth(side.month)}`} />
+        <GridMap grid={grid} colors={colors} zones onReady={onReady} label={`${label}: ${METHOD_LABEL[side.method]} ${fmtMonth(side.month)}`} />
         {clusters.isError && <div className="map-state"><div style={{ padding: 12 }}>{(clusters.error as ApiError).status === 501
           ? <Empty title="Chưa có ở Đợt 1" text="So sánh hai bản đồ cụm (F6.7) cần kết quả DBSCAN được công bố, làm ở đợt sau. Đang hiển thị lớp nhiệt độ." />
           : <Empty title="Chưa công bố" text={`${METHOD_LABEL[side.method]} chưa có bản công bố ${fmtMonth(side.month)}. Đang hiển thị lớp nhiệt độ.`} />}</div></div>}

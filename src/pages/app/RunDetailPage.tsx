@@ -81,7 +81,7 @@ export default function RunDetailPage() {
           {done && <div style={{ position: 'absolute', right: 8, top: 8, zIndex: 500 }}><PngButton target={mapRef} filename={`ban-do-cum-lan-chay-${r.id}`} background="#14161f" label="Tải PNG bản đồ" /></div>}
           <div className="map-box" style={{ height: 460 }}>
             {!done ? <div className="map-state"><div style={{ padding: 16 }}><p className="text-muted">Bản đồ cụm hiển thị khi lần chạy hoàn thành.</p></div></div>
-              : grid.data && colors ? <GridMap grid={grid.data} colors={colors} selected={selected} onSelect={setSelected} label={`Bản đồ cụm lần chạy ${r.id}`} /> : labels.isError ? <ErrorState error={labels.error} /> : <Loading />}
+              : grid.data && colors ? <GridMap grid={grid.data} colors={colors} zones selected={selected} onSelect={setSelected} label={`Bản đồ cụm lần chạy ${r.id}`} /> : labels.isError ? <ErrorState error={labels.error} /> : <Loading />}
           </div>
           {labels.data && <div style={{ padding: 12, background: 'var(--color-map-bg)', color: '#fff' }}><ClusterLegend labels={[...new Set(labels.data.labels)].sort((a, b) => a - b)} /></div>}
         </section>

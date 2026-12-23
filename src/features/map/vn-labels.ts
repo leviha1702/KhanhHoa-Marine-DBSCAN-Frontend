@@ -47,15 +47,16 @@ export const VN_LABELS: Label[] = [
   { name: 'Cồn Cỏ', lat: 17.16, lon: 107.34, kind: 'island', minZoom: 8 },
 ];
 
-const HALO = 'text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff';
+// N14: nền ảnh vệ tinh (tối, nhiều màu) nên chữ sáng, viền tối, đọc được cả chế độ sáng và tối.
+const HALO = 'text-shadow:0 0 2px #05101C,0 0 2px #05101C,0 0 3px #05101C,0 0 5px rgba(5,16,28,.8)';
 const STYLE: Record<Kind, string> = {
-  archipelago: 'font-size:13px;font-weight:700;color:#0B3B5A',
-  sea: 'font-size:15px;font-style:italic;letter-spacing:.12em;color:#1D5F8C',
-  country: 'font-size:12px;font-weight:600;letter-spacing:.14em;color:#5B6470',
-  city: 'font-size:12px;font-weight:600;color:#1F2933',
-  island: 'font-size:11px;font-weight:600;color:#1F2933',
+  archipelago: 'font-size:13px;font-weight:700;color:#FFFFFF',
+  sea: 'font-size:15px;font-style:italic;letter-spacing:.12em;color:#BFE3FF',
+  country: 'font-size:12px;font-weight:600;letter-spacing:.14em;color:#E5E7EB',
+  city: 'font-size:12px;font-weight:600;color:#FFFFFF',
+  island: 'font-size:11px;font-weight:600;color:#F1F5F9',
 };
-const DOT = '<span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:#1F2933;margin-right:4px;vertical-align:middle;box-shadow:0 0 0 1.5px #fff"></span>';
+const DOT = '<span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:#FFFFFF;margin-right:4px;vertical-align:middle;box-shadow:0 0 0 1.5px #05101C"></span>';
 
 function icon(l: Label) {
   const dot = l.kind === 'city' || l.kind === 'island' ? DOT : '';

@@ -75,7 +75,7 @@ export default function MapPage() {
     <div className="map-page">
       <h1 className="sr-only">Bản đồ phân cụm vùng biển {region?.name}</h1>
       {grid.isError ? <div className="map-state"><div><ErrorState error={grid.error} onRetry={() => grid.refetch()} /></div></div> :
-        grid.data ? <GridMap grid={grid.data} colors={colors} selected={selected} onSelect={(i) => { setSelected(i); setSideOpen(true); }} tooltip={tooltip} currents={currents ? values.data : null} label={`Bản đồ ${title}, ${month ? fmtMonth(month) : ''}`} />
+        grid.data ? <GridMap grid={grid.data} colors={colors} zones={layer === 'clusters'} selected={selected} onSelect={(i) => { setSelected(i); setSideOpen(true); }} tooltip={tooltip} currents={currents ? values.data : null} label={`Bản đồ ${title}, ${month ? fmtMonth(month) : ''}`} />
           : <div className="map-state"><div><Loading label="Đang tải lưới ô..." /></div></div>}
 
       {grid.data && month && (
