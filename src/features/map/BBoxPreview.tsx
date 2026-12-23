@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { fmt, fmtInt } from '../../utils/format';
 import { loadLand, MIN_SEA_SHARE, seaShare, type LandMask } from './land';
-import { TILE_ATTRIBUTION, TILE_URL } from './tiles';
+import { SHOW_VN_LABELS, TILE_ATTRIBUTION, TILE_OPTIONS, TILE_URL } from './tiles';
+import { addVnLabels } from './vn-labels';
 
 export type BBox = { latMin: number; latMax: number; lonMin: number; lonMax: number };
 
@@ -108,7 +109,8 @@ export default function BBoxPreview({ latMin, latMax, lonMin, lonMax, onPick, on
     // Tắt hiệu ứng zoom: mỗi lần gõ tọa độ gọi fitBounds; đóng hộp thoại giữa lúc đang zoom làm Leaflet
     // đọc pane đã bị gỡ ("_leaflet_pos" undefined).
     map.current = L.map(el.current!, { zoomControl: true, attributionControl: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView([12, 109.5], 6);
-    if (TILE_URL) L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION }).addTo(map.current);
+    if (TILE_URL) L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, ...TILE_OPTIONS }).addTo(map.current);
+    if (SHOW_VN_LABELS) addVnLabels(map.current);
     return () => { map.current?.stop(); map.current?.remove(); map.current = null; rect.current = null; handles.current = []; };
   }, []);
 

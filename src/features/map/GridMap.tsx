@@ -2,7 +2,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef } from 'react';
 import { MapContainer, TileLayer, useMap, ZoomControl } from 'react-leaflet';
-import { TILE_ATTRIBUTION, TILE_URL } from './tiles';
+import { SHOW_VN_LABELS, TILE_ATTRIBUTION, TILE_OPTIONS, TILE_URL } from './tiles';
+import { addVnLabels } from './vn-labels';
 import type { Grid, MonthValues } from '../../services/types';
 
 export interface GridMapProps {
@@ -17,7 +18,7 @@ export interface GridMapProps {
   label: string;
 }
 
-/** Độ đục của lớp ô: để đường bờ, địa danh trên nền OSM hiện xuyên qua (ô 1/12° sát bờ lấn lên đất tới nửa ô). */
+/** Độ đục của lớp ô: để đường bờ, địa danh trên nền hiện xuyên qua (ô 1/12° sát bờ lấn lên đất tới nửa ô). */
 const CELL_OPACITY = 0.75;
 
 function CellsLayer({ grid, colors, selected, onSelect, tooltip }: Pick<GridMapProps, 'grid' | 'colors' | 'selected' | 'onSelect' | 'tooltip'>) {
@@ -116,6 +117,12 @@ function EdgesLayer({ grid, edges }: { grid: Grid; edges: [number, number][] }) 
   return null;
 }
 
+function VnLabels() {
+  const map = useMap();
+  useEffect(() => addVnLabels(map), [map]);
+  return null;
+}
+
 function Ready({ onReady }: { onReady?: (m: L.Map) => void }) {
   const map = useMap();
   useEffect(() => { onReady?.(map); }, [map, onReady]);
@@ -130,7 +137,8 @@ export function GridMap({ grid, colors, selected, onSelect, tooltip, currents, e
   return (
     <MapContainer center={center} zoom={8} zoomControl={false} preferCanvas attributionControl aria-label={label} style={{ height: '100%', width: '100%' }}>
       <ZoomControl position="bottomright" zoomInTitle="Phóng to" zoomOutTitle="Thu nhỏ" />
-      {TILE_URL && <TileLayer url={TILE_URL} attribution={`${TILE_ATTRIBUTION} · E.U. Copernicus Marine Service`} />}
+      {TILE_URL && <TileLayer url={TILE_URL} attribution={`${TILE_ATTRIBUTION} · E.U. Copernicus Marine Service`} {...TILE_OPTIONS} />}
+      {SHOW_VN_LABELS && <VnLabels />}
       <CellsLayer grid={grid} colors={colors} selected={selected} onSelect={onSelect} tooltip={tooltip} />
       {edges && <EdgesLayer grid={grid} edges={edges} />}
       {currents && <CurrentsLayer grid={grid} currents={currents} />}
